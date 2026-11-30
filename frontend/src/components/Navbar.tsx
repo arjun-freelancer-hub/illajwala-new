@@ -1,0 +1,54 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Activity, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
+
+export default function Navbar() {
+  const pathname = usePathname();
+
+  const links = [
+    { href: '/city-care', label: 'Demo Clinic', icon: Activity },
+    { href: '/doctors', label: 'Find Doctors', icon: Stethoscope },
+    { href: '/my-visits', label: 'My Visits', icon: UserCheck },
+    { href: '/clinic', label: 'Clinic Counter', icon: Activity },
+    { href: '/admin', label: 'Super Admin', icon: ShieldCheck },
+  ];
+
+  return (
+    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+            <Activity className="h-5 w-5" />
+          </div>
+          <div>
+            <span className="text-lg font-bold tracking-tight text-slate-900">Illajwala</span>
+            <span className="ml-2 hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-block">
+              Patna Clinic Engine
+            </span>
+          </div>
+        </Link>
+
+        <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
+          {links.map((item) => {
+            const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  active
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  RECEPTIONIST
+  SUPER_ADMIN
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CHECKED_IN
+  IN_CONSULTATION
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  CARD
+}
+
+model User {
+  id           String    @id @default(cuid())
+  phone        String    @unique
+  name         String
+  passwordHash String?
+  role         Role      @default(PATIENT)
+  clinicId     String?
+  clinic       Clinic?   @relation(fields: [clinicId], references: [id])
+  doctor       Doctor?
+  otpCode      String?
+  otpExpiresAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Clinic {
+  id            String        @id @default(cuid())
+  name          String
+  slug          String        @unique
+  locality      String
+  city          String        @default("Patna")
+  address       String
+  phone         String?
+  timings       String        @default("10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM")
+  isVerified    Boolean       @default(false)
+  isActive      Boolean       @default(true)
+  whatsappQuota Int           @default(1000)
+  whatsappUsed  Int           @default(0)
+  staff         User[]
+  doctors       Doctor[]
+  appointments  Appointment[]
+  invoices      Invoice[]
+  whatsappLogs  WhatsAppLog[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Doctor {
+  id              String        @id @default(cuid())
+  userId          String        @unique
+  user            User          @relation(fields: [userId], references: [id])
+  clinicId        String
+  clinic          Clinic        @relation(fields: [clinicId], references: [id])
+  specialty       String
+  qualification   String
+  registrationNo  String
+  consultationFee Int           @default(500)
+  avgConsultMins  Int           @default(10)
+  timings         String        @default("10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM")
+  isAvailable     Boolean       @default(true)
+  delayMinutes    Int           @default(0)
+  appointments    Appointment[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  clinicId        String
+  clinic          Clinic            @relation(fields: [clinicId], references: [id])
+  doctorId        String
+  doctor          Doctor            @relation(fields: [doctorId], references: [id])
+  patientName     String
+  patientPhone    String
+  patientAge      Int?
+  appointmentDate DateTime          @db.Date
+  tokenNumber     Int
+  status          AppointmentStatus @default(BOOKED)
+  isWalkIn        Boolean           @default(false)
+  checkedInAt     DateTime?
+  calledAt        DateTime?
+  completedAt     DateTime?
+  prescription    Prescription?
+  invoice         Invoice?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([doctorId, appointmentDate, tokenNumber])
+  @@index([clinicId, appointmentDate])
+  @@index([patientPhone])
+}
+
+model Prescription {
+  id            String      @id @default(cuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  imageUrl      String?
+  diagnosis     String?
+  medicines     Json?
+  notes         String?
+  followUpDate  DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Invoice {
+  id            String      @id @default(cuid())
+  clinicId      String
+  clinic        Clinic      @relation(fields: [clinicId], references: [id])
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  invoiceNumber String      @unique
+  amount        Int
+  paymentMode   PaymentMode @default(CASH)
+  items         Json
+  pdfUrl        String?
+  createdAt     DateTime    @default(now())
+}
+
+model WhatsAppLog {
+  id           String   @id @default(cuid())
+  clinicId     String
+  clinic       Clinic   @relation(fields: [clinicId], references: [id])
+  recipient    String
+  templateName String
+  payload      Json?
+  status       String
+  messageId    String?
+  errorMessage String?
+  retryCount   Int      @default(0)
+  createdAt    DateTime @default(now())
+}

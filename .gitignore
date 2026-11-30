@@ -1,0 +1,33 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Build & Generated Outputs
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+backend/src/generated/
+
+# Runtime Uploads, Local DB & Logs
+backend/uploads/
+uploads/
+.pgdata/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

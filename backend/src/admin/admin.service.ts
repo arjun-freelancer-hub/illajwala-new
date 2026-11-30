@@ -1,0 +1,174 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import { Role } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { CreateClinicOnboardingDto } from './admin.dto';
+
+@Injectable()
+export class AdminService {
+  constructor(
+    private prisma: PrismaService,
+    private whatsapp: WhatsAppService,
+  ) {}
+
+  async getStats() {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
+    const [totalClinics, verifiedClinics, totalDoctors, todayAppointments, whatsappAgg] =
+      await Promise.all([
+        this.prisma.clinic.count(),
+        this.prisma.clinic.count({ where: { isVerified: true } }),
+        this.prisma.doctor.count(),
+        this.prisma.appointment.count({ where: { appointmentDate: today } }),
+        this.prisma.clinic.aggregate({
+          _sum: { whatsappUsed: true, whatsappQuota: true },
+        }),
+      ]);
+
+    return {
+      totalClinics,
+      verifiedClinics,
+      totalDoctors,
+      todayAppointments,
+      whatsappUsed: whatsappAgg._sum.whatsappUsed ?? 0,
+      whatsappQuota: whatsappAgg._sum.whatsappQuota ?? 0,
+    };
+  }
+
+  async listClinics() {
+    return this.prisma.clinic.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        doctors: {
+          include: {
+            user: { select: { id: true, name: true, phone: true } },
+          },
+        },
+        staff: {
+          where: { role: Role.RECEPTIONIST },
+          select: { id: true, name: true, phone: true },
+        },
+        _count: { select: { appointments: true, invoices: true } },
+      },
+    });
+  }
+
+  async onboardClinic(dto: CreateClinicOnboardingDto) {
+    const cleanSlug = dto.slug.toLowerCase().trim();
+    const existingSlug = await this.prisma.clinic.findUnique({ where: { slug: cleanSlug } });
+    if (existingSlug) {
+      throw new ConflictException(`Clinic slug "/${cleanSlug}" is already taken`);
+    }
+
+    const existingPhones = await this.prisma.user.findMany({
+      where: { phone: { in: [dto.doctorPhone, dto.receptionistPhone] } },
+      select: { phone: true },
+    });
+    if (existingPhones.length > 0) {
+      throw new ConflictException(
+        `Phone already registered: ${existingPhones.map((u) => u.phone).join(', ')}`,
+      );
+    }
+
+    const [doctorHash, receptionistHash] = await Promise.all([
+      bcrypt.hash(dto.doctorPassword, 10),
+      bcrypt.hash(dto.receptionistPassword, 10),
+    ]);
+
+    return this.prisma.$transaction(async (tx) => {
+      const clinic = await tx.clinic.create({
+        data: {
+          name: dto.clinicName.trim(),
+          slug: cleanSlug,
+          locality: dto.locality.trim(),
+          city: dto.city?.trim() || 'Patna',
+          address: dto.address.trim(),
+          phone: dto.clinicPhone?.trim() || dto.receptionistPhone,
+          timings: dto.timings?.trim() || '10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM',
+          isVerified: dto.isVerified ?? true,
+          isActive: true,
+        },
+      });
+
+      const doctorUser = await tx.user.create({
+        data: {
+          name: dto.doctorName.trim(),
+          phone: dto.doctorPhone,
+          passwordHash: doctorHash,
+          role: Role.DOCTOR,
+          clinicId: clinic.id,
+        },
+      });
+
+      const doctor = await tx.doctor.create({
+        data: {
+          userId: doctorUser.id,
+          clinicId: clinic.id,
+          specialty: dto.specialty.trim(),
+          qualification: dto.qualification.trim(),
+          registrationNo: dto.registrationNo.trim(),
+          consultationFee: dto.consultationFee ?? 500,
+          avgConsultMins: dto.avgConsultMins ?? 10,
+          timings: clinic.timings,
+        },
+      });
+
+      const receptionist = await tx.user.create({
+        data: {
+          name: dto.receptionistName.trim(),
+          phone: dto.receptionistPhone,
+          passwordHash: receptionistHash,
+          role: Role.RECEPTIONIST,
+          clinicId: clinic.id,
+        },
+        select: { id: true, name: true, phone: true, role: true },
+      });
+
+      return { clinic, doctor: { ...doctor, user: { id: doctorUser.id, name: doctorUser.name, phone: doctorUser.phone } }, receptionist };
+    });
+  }
+
+  async toggleVerify(id: string) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+    return this.prisma.clinic.update({
+      where: { id },
+      data: { isVerified: !clinic.isVerified },
+    });
+  }
+
+  async toggleActive(id: string) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+    return this.prisma.clinic.update({
+      where: { id },
+      data: { isActive: !clinic.isActive },
+    });
+  }
+
+  async listWhatsAppLogs() {
+    return this.prisma.whatsAppLog.findMany({
+      take: 50,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        clinic: { select: { id: true, name: true, slug: true } },
+      },
+    });
+  }
+
+  async retryWhatsAppLog(id: string) {
+    const log = await this.prisma.whatsAppLog.findUnique({ where: { id } });
+    if (!log) throw new NotFoundException('WhatsApp log entry not found');
+
+    const payload = (log.payload || {}) as { bodyParams?: string[] };
+    return this.whatsapp.sendTemplate(
+      log.clinicId,
+      log.recipient,
+      log.templateName,
+      payload.bodyParams || [],
+      log.id,
+    );
+  }
+}
