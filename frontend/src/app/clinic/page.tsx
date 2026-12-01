@@ -7,16 +7,23 @@ import { io } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
 import { API_BASE_URL, apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
 import {
+  AlertTriangle,
+  ArrowLeft,
   Camera,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Eye,
   FileText,
   IndianRupee,
   LogOut,
   Play,
   Plus,
   Receipt,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -35,11 +42,19 @@ interface QueueAppointment {
 
 interface QueueBoardResponse {
   date: string;
-  clinic: { id: string; name: string; slug: string; locality: string };
+  clinic: {
+    id: string;
+    name: string;
+    slug: string;
+    locality: string;
+    address?: string;
+    phone?: string | null;
+  };
   doctor: {
     id: string;
     name: string;
     specialty: string;
+    qualification?: string;
     consultationFee: number;
     avgConsultMins: number;
     delayMinutes: number;
@@ -47,7 +62,14 @@ interface QueueBoardResponse {
   waiting: QueueAppointment[];
   inConsultation: QueueAppointment[];
   completed: QueueAppointment[];
-  stats: { total: number; waiting: number; inConsultation: number; completed: number };
+  noShow: QueueAppointment[];
+  stats: {
+    total: number;
+    waiting: number;
+    inConsultation: number;
+    completed: number;
+    noShow?: number;
+  };
 }
 
 export default function ClinicWorkspacePage() {
@@ -64,17 +86,23 @@ export default function ClinicWorkspacePage() {
   const [walkInPhone, setWalkInPhone] = useState('');
   const [walkInAge, setWalkInAge] = useState('');
 
-  // Billing modal
+  // No-Show confirmation modal
+  const [noShowAppt, setNoShowAppt] = useState<QueueAppointment | null>(null);
+
+  // Billing modal + preview step
   const [billingAppt, setBillingAppt] = useState<QueueAppointment | null>(null);
+  const [billStep, setBillStep] = useState<'edit' | 'preview'>('edit');
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'CASH' | 'CARD'>('UPI');
   const [billItems, setBillItems] = useState<{ name: string; amount: number }[]>([
     { name: 'Consultation Fee', amount: 500 },
   ]);
 
-  // Rx modal
+  // Rx modal + preview step
   const [rxAppt, setRxAppt] = useState<QueueAppointment | null>(null);
   const [rxMode, setRxMode] = useState<'photo' | 'digital'>('photo');
+  const [rxStep, setRxStep] = useState<'edit' | 'preview'>('edit');
   const [rxFile, setRxFile] = useState<File | null>(null);
+  const [rxPreviewUrl, setRxPreviewUrl] = useState<string | null>(null);
   const [rxDiagnosis, setRxDiagnosis] = useState('');
   const [rxNotes, setRxNotes] = useState('');
   const [rxMedsText, setRxMedsText] = useState('');
@@ -83,6 +111,16 @@ export default function ClinicWorkspacePage() {
     setToast(msg);
     setTimeout(() => setToast(''), 4000);
   }
+
+  useEffect(() => {
+    if (!rxFile) {
+      setRxPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(rxFile);
+    setRxPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [rxFile]);
 
   async function loadQueue(token: string) {
     try {
@@ -122,6 +160,34 @@ export default function ClinicWorkspacePage() {
       socket.disconnect();
     };
   }, [auth?.accessToken, board?.doctor?.id, board?.date]);
+
+  function openBillingModal(appt: QueueAppointment) {
+    setBillingAppt(appt);
+    setBillStep('edit');
+    setPaymentMode('UPI');
+    setBillItems([{ name: 'Consultation Fee', amount: board?.doctor.consultationFee || 500 }]);
+  }
+
+  function openRxModal(appt: QueueAppointment) {
+    setRxAppt(appt);
+    setRxMode('photo');
+    setRxStep('edit');
+    setRxFile(null);
+    setRxDiagnosis('');
+    setRxNotes('');
+    setRxMedsText('');
+  }
+
+  function parseDigitalMeds() {
+    return rxMedsText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [name, dosage = '1-0-1', duration = '5 days'] = line.split('|').map((s) => s.trim());
+        return { name, dosage, duration };
+      });
+  }
 
   async function handleCallNext() {
     if (!auth || !board) return;
@@ -185,7 +251,7 @@ export default function ClinicWorkspacePage() {
       setWalkInPhone('');
       setWalkInAge('');
       await loadQueue(auth.accessToken);
-      flash(`Walk-in Token #${created.tokenNumber} added!`);
+      flash(`Walk-in Token #${created.tokenNumber} added to Waiting Queue!`);
     } catch (err: any) {
       flash(err?.message || 'Walk-in failed');
     } finally {
@@ -193,8 +259,7 @@ export default function ClinicWorkspacePage() {
     }
   }
 
-  async function handleCreateBill(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateBill() {
     if (!auth || !billingAppt) return;
     setBusy(true);
     try {
@@ -208,8 +273,9 @@ export default function ClinicWorkspacePage() {
         }),
       });
       setBillingAppt(null);
+      setBillStep('edit');
       await loadQueue(auth.accessToken);
-      flash('PDF Receipt generated & queued for WhatsApp!');
+      flash('PDF Receipt generated & sent via WhatsApp!');
     } catch (err: any) {
       flash(err?.message || 'Billing failed');
     } finally {
@@ -217,8 +283,7 @@ export default function ClinicWorkspacePage() {
     }
   }
 
-  async function handleSaveRx(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSaveRx() {
     if (!auth || !rxAppt) return;
     setBusy(true);
     try {
@@ -239,15 +304,6 @@ export default function ClinicWorkspacePage() {
           body: form,
         });
       } else {
-        const medicines = rxMedsText
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .map((line) => {
-            const [name, dosage = '1-0-1', duration = '5 days'] = line.split('|').map((s) => s.trim());
-            return { name, dosage, duration };
-          });
-
         await apiFetch('/prescriptions/digital', {
           method: 'POST',
           token: auth.accessToken,
@@ -255,12 +311,13 @@ export default function ClinicWorkspacePage() {
             appointmentId: rxAppt.id,
             diagnosis: rxDiagnosis.trim(),
             notes: rxNotes.trim(),
-            medicines,
+            medicines: parseDigitalMeds(),
           }),
         });
       }
 
       setRxAppt(null);
+      setRxStep('edit');
       setRxFile(null);
       setRxDiagnosis('');
       setRxNotes('');
@@ -274,15 +331,26 @@ export default function ClinicWorkspacePage() {
     }
   }
 
-  async function handleStatusChange(appointmentId: string, status: string) {
+  async function handleStatusChange(appointmentId: string, status: string, label?: string) {
     if (!auth) return;
-    await apiFetch(`/appointments/${appointmentId}/status`, {
-      method: 'PATCH',
-      token: auth.accessToken,
-      body: JSON.stringify({ status }),
-    });
-    await loadQueue(auth.accessToken);
+    setBusy(true);
+    try {
+      await apiFetch(`/appointments/${appointmentId}/status`, {
+        method: 'PATCH',
+        token: auth.accessToken,
+        body: JSON.stringify({ status }),
+      });
+      await loadQueue(auth.accessToken);
+      if (label) flash(label);
+    } catch (err: any) {
+      flash(err?.message || 'Failed to update status');
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const validBillItems = billItems.filter((i) => i.name.trim());
+  const totalBillAmount = validBillItems.reduce((s, i) => s + Number(i.amount || 0), 0);
 
   if (loading) {
     return (
@@ -326,6 +394,13 @@ export default function ClinicWorkspacePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => auth && loadQueue(auth.accessToken)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Refresh
+                  </button>
                   <Link
                     href={`/${board.clinic.slug}`}
                     target="_blank"
@@ -439,10 +514,7 @@ export default function ClinicWorkspacePage() {
 
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <button
-                            onClick={() => {
-                              setRxAppt(appt);
-                              setRxMode('photo');
-                            }}
+                            onClick={() => openRxModal(appt)}
                             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-sky-700"
                           >
                             <Camera className="h-4 w-4" />
@@ -450,12 +522,7 @@ export default function ClinicWorkspacePage() {
                           </button>
 
                           <button
-                            onClick={() => {
-                              setBillingAppt(appt);
-                              setBillItems([
-                                { name: 'Consultation Fee', amount: board.doctor.consultationFee },
-                              ]);
-                            }}
+                            onClick={() => openBillingModal(appt)}
                             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
                           >
                             <IndianRupee className="h-4 w-4" />
@@ -470,12 +537,14 @@ export default function ClinicWorkspacePage() {
 
               {/* Waiting */}
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="flex items-center justify-between text-sm font-extrabold uppercase tracking-wide text-slate-700">
-                  <span>Waiting Queue</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs">
-                    {board.waiting.length}
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wide text-slate-700">
+                    Waiting Queue
+                  </h2>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                    {board.waiting.length} waiting
                   </span>
-                </h2>
+                </div>
 
                 <div className="mt-4 space-y-3">
                   {board.waiting.length === 0 ? (
@@ -483,56 +552,121 @@ export default function ClinicWorkspacePage() {
                       No patients waiting right now.
                     </p>
                   ) : (
-                    board.waiting.map((appt) => (
-                      <div
-                        key={appt.id}
-                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg font-black text-slate-900">
-                              #{appt.tokenNumber}
-                            </span>
-                            {appt.isWalkIn && (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                WALK-IN
+                    board.waiting.map((appt, index) => {
+                      const estMins = index * board.doctor.avgConsultMins + board.doctor.delayMinutes;
+                      return (
+                        <div
+                          key={appt.id}
+                          className={`rounded-2xl border p-4 ${
+                            index === 0
+                              ? 'border-emerald-300 bg-emerald-50/40'
+                              : 'border-slate-200 bg-slate-50/70'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-lg font-black text-slate-900">
+                                #{appt.tokenNumber}
                               </span>
-                            )}
-                          </div>
-                          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                            {appt.status}
-                          </span>
-                        </div>
-                        <p className="mt-1 font-bold text-slate-900">{appt.patientName}</p>
-                        <p className="text-xs text-slate-500">+91 {appt.patientPhone}</p>
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {appt.status === 'BOOKED' && (
-                            <button
-                              onClick={() => handleStatusChange(appt.id, 'CHECKED_IN')}
-                              className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-200"
+                              {index === 0 && (
+                                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  NEXT UP
+                                </span>
+                              )}
+                              {appt.isWalkIn && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                  WALK-IN
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                appt.status === 'CHECKED_IN'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-white text-slate-600'
+                              }`}
                             >
-                              Check In
+                              {appt.status === 'CHECKED_IN' ? 'CHECKED IN' : 'BOOKED'}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 font-bold text-slate-900">{appt.patientName}</p>
+                          <p className="text-xs text-slate-500">
+                            +91 {appt.patientPhone} • Est. wait ~{estMins}m
+                          </p>
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {appt.status === 'BOOKED' && (
+                              <button
+                                onClick={() =>
+                                  handleStatusChange(
+                                    appt.id,
+                                    'CHECKED_IN',
+                                    `Token #${appt.tokenNumber} checked in`,
+                                  )
+                                }
+                                disabled={busy}
+                                className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-200"
+                              >
+                                Check In
+                              </button>
+                            )}
+                            <button
+                              onClick={() => setNoShowAppt(appt)}
+                              disabled={busy}
+                              className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              No-Show
                             </button>
-                          )}
-                          <button
-                            onClick={() => handleStatusChange(appt.id, 'NO_SHOW')}
-                            className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-300"
-                          >
-                            No-Show
-                          </button>
-                          <Link
-                            href={`/track/${appt.id}`}
-                            target="_blank"
-                            className="ml-auto text-[11px] font-semibold text-sky-700 hover:underline"
-                          >
-                            Tracker ↗
-                          </Link>
+                            <Link
+                              href={`/track/${appt.id}`}
+                              target="_blank"
+                              className="ml-auto text-[11px] font-semibold text-sky-700 hover:underline"
+                            >
+                              Tracker ↗
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
+
+                {/* No-Show / Skipped list with Restore option */}
+                {board.noShow && board.noShow.length > 0 && (
+                  <div className="mt-5 border-t border-slate-200 pt-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                      No-Show ({board.noShow.length})
+                    </h3>
+                    <div className="mt-2 space-y-2">
+                      {board.noShow.map((appt) => (
+                        <div
+                          key={appt.id}
+                          className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <span className="font-bold text-slate-700">#{appt.tokenNumber}</span>{' '}
+                            <span className="text-slate-600">{appt.patientName}</span>
+                          </div>
+                          <button
+                            onClick={() =>
+                              handleStatusChange(
+                                appt.id,
+                                'CHECKED_IN',
+                                `Restored Token #${appt.tokenNumber} to Waiting Queue`,
+                              )
+                            }
+                            disabled={busy}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-semibold text-emerald-700 shadow-xs hover:bg-emerald-50"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
 
               {/* Completed */}
@@ -576,15 +710,7 @@ export default function ClinicWorkspacePage() {
                             </a>
                           ) : (
                             <button
-                              onClick={() => {
-                                setBillingAppt(appt);
-                                setBillItems([
-                                  {
-                                    name: 'Consultation Fee',
-                                    amount: board.doctor.consultationFee,
-                                  },
-                                ]);
-                              }}
+                              onClick={() => openBillingModal(appt)}
                               className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
                             >
                               + Generate Bill
@@ -603,10 +729,7 @@ export default function ClinicWorkspacePage() {
                             </a>
                           ) : (
                             <button
-                              onClick={() => {
-                                setRxAppt(appt);
-                                setRxMode('photo');
-                              }}
+                              onClick={() => openRxModal(appt)}
                               className="rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white"
                             >
                               + Upload Rx
@@ -622,6 +745,63 @@ export default function ClinicWorkspacePage() {
           </>
         )}
       </main>
+
+      {/* No-Show Confirmation Modal */}
+      {noShowAppt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <button
+                onClick={() => setNoShowAppt(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <h3 className="mt-4 text-lg font-extrabold text-slate-900">
+              Mark Token #{noShowAppt.tokenNumber} as No-Show?
+            </h3>
+            <p className="mt-1.5 text-sm text-slate-600">
+              <strong className="text-slate-900">{noShowAppt.patientName}</strong> (+91{' '}
+              {noShowAppt.patientPhone}) will be removed from the active waiting queue and live
+              patient wait times will update immediately.
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              If they arrive later, you can restore them from the No-Show list below the queue.
+            </p>
+
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setNoShowAppt(null)}
+                className="rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const target = noShowAppt;
+                  setNoShowAppt(null);
+                  await handleStatusChange(
+                    target.id,
+                    'NO_SHOW',
+                    `Token #${target.tokenNumber} (${target.patientName}) marked as No-Show`,
+                  );
+                }}
+                className="rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                Confirm No-Show
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Walk-In Modal */}
       {showWalkIn && (
@@ -672,205 +852,398 @@ export default function ClinicWorkspacePage() {
         </div>
       )}
 
-      {/* 1-Click Billing Modal */}
+      {/* 1-Click Billing Modal with Receipt Preview */}
       {billingAppt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">
-                Bill Token #{billingAppt.tokenNumber} — {billingAppt.patientName}
+                {billStep === 'edit' ? 'Create Bill' : 'Preview Receipt'} — #{billingAppt.tokenNumber}
               </h3>
-              <button onClick={() => setBillingAppt(null)} className="text-slate-400">
+              <button
+                onClick={() => {
+                  setBillingAppt(null);
+                  setBillStep('edit');
+                }}
+                className="text-slate-400"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateBill} className="mt-4 space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setBillItems([{ name: 'Consultation Fee', amount: board?.doctor.consultationFee || 500 }])
-                  }
-                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold"
-                >
-                  Consultation ₹{board?.doctor.consultationFee || 500}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBillItems([{ name: 'Follow-Up Visit', amount: 200 }])}
-                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold"
-                >
-                  Follow-up ₹200
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBillItems([...billItems, { name: 'Procedure / Dressing', amount: 300 }])}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Item
-                </button>
-              </div>
+            {billStep === 'edit' ? (
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBillItems([
+                        { name: 'Consultation Fee', amount: board?.doctor.consultationFee || 500 },
+                      ])
+                    }
+                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Consultation ₹{board?.doctor.consultationFee || 500}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillItems([{ name: 'Follow-Up Visit', amount: 200 }])}
+                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Follow-up ₹200
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBillItems([...billItems, { name: 'Procedure / Dressing', amount: 300 }])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Item
+                  </button>
+                </div>
 
-              <div className="space-y-2">
-                {billItems.map((item, idx) => (
-                  <div key={idx} className="flex gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={item.name}
-                      onChange={(e) => {
-                        const copy = [...billItems];
-                        copy[idx].name = e.target.value;
-                        setBillItems(copy);
-                      }}
-                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={item.amount}
-                      onChange={(e) => {
-                        const copy = [...billItems];
-                        copy[idx].amount = Number(e.target.value);
-                        setBillItems(copy);
-                      }}
-                      className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Payment Mode</label>
-                <div className="mt-1.5 grid grid-cols-3 gap-2">
-                  {(['UPI', 'CASH', 'CARD'] as const).map((mode) => (
-                    <button
-                      type="button"
-                      key={mode}
-                      onClick={() => setPaymentMode(mode)}
-                      className={`rounded-xl border py-2 text-xs font-bold ${
-                        paymentMode === mode
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {mode}
-                    </button>
+                <div className="space-y-2">
+                  {billItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={item.name}
+                        onChange={(e) => {
+                          const copy = [...billItems];
+                          copy[idx].name = e.target.value;
+                          setBillItems(copy);
+                        }}
+                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={item.amount}
+                        onChange={(e) => {
+                          const copy = [...billItems];
+                          copy[idx].amount = Number(e.target.value);
+                          setBillItems(copy);
+                        }}
+                        className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                      {billItems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setBillItems(billItems.filter((_, i) => i !== idx))}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
-              >
-                Generate ₹{billItems.reduce((s, i) => s + Number(i.amount || 0), 0)} PDF Receipt &
-                Send WhatsApp
-              </button>
-            </form>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Payment Mode</label>
+                  <div className="mt-1.5 grid grid-cols-3 gap-2">
+                    {(['UPI', 'CASH', 'CARD'] as const).map((mode) => (
+                      <button
+                        type="button"
+                        key={mode}
+                        onClick={() => setPaymentMode(mode)}
+                        className={`rounded-xl border py-2 text-xs font-bold ${
+                          paymentMode === mode
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={validBillItems.length === 0}
+                  onClick={() => setBillStep('preview')}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <Eye className="h-4 w-4" />
+                  Preview ₹{totalBillAmount} Receipt
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {/* Formatted Receipt Preview */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <div className="border-b border-slate-200 pb-3 text-center">
+                    <p className="font-extrabold text-slate-900">{board?.clinic.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {board?.clinic.address || board?.clinic.locality}
+                    </p>
+                    <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                      Receipt Preview • {paymentMode}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-1 text-xs text-slate-600">
+                    <div className="flex justify-between">
+                      <span>Patient:</span>
+                      <span className="font-bold text-slate-900">{billingAppt.patientName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Token / Date:</span>
+                      <span className="font-semibold text-slate-800">
+                        #{billingAppt.tokenNumber} • {board?.date}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Doctor:</span>
+                      <span className="font-semibold text-slate-800">Dr. {board?.doctor.name}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 border-t border-dashed border-slate-300 pt-3">
+                    {validBillItems.map((item, idx) => (
+                      <div key={idx} className="flex justify-between py-1 text-xs text-slate-700">
+                        <span>{item.name}</span>
+                        <span className="font-semibold">₹{item.amount}</span>
+                      </div>
+                    ))}
+                    <div className="mt-2 flex justify-between border-t border-slate-300 pt-2 text-sm font-extrabold text-slate-900">
+                      <span>Total Payable</span>
+                      <span>₹{totalBillAmount}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  Confirming will generate the PDF receipt and send it on WhatsApp to{' '}
+                  <strong>+91 {billingAppt.patientPhone}</strong>.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setBillStep('edit')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleCreateBill}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                    {busy ? 'Sending...' : 'Confirm & Send'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Hybrid Rx Modal */}
+      {/* Hybrid Rx Modal with Preview Before Sending */}
       {rxAppt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">
-                Prescription — #{rxAppt.tokenNumber} {rxAppt.patientName}
+                {rxStep === 'edit' ? 'Prescription' : 'Preview Prescription'} — #{rxAppt.tokenNumber}
               </h3>
-              <button onClick={() => setRxAppt(null)} className="text-slate-400">
+              <button
+                onClick={() => {
+                  setRxAppt(null);
+                  setRxStep('edit');
+                }}
+                className="text-slate-400"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => setRxMode('photo')}
-                className={`rounded-lg py-2 text-xs font-bold ${
-                  rxMode === 'photo' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                1-Click Camera Photo
-              </button>
-              <button
-                type="button"
-                onClick={() => setRxMode('digital')}
-                className={`rounded-lg py-2 text-xs font-bold ${
-                  rxMode === 'digital' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                Digital Rx Pad
-              </button>
-            </div>
+            {rxStep === 'edit' ? (
+              <>
+                <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setRxMode('photo')}
+                    className={`rounded-lg py-2 text-xs font-bold ${
+                      rxMode === 'photo' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    1-Click Camera Photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRxMode('digital')}
+                    className={`rounded-lg py-2 text-xs font-bold ${
+                      rxMode === 'digital' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Digital Rx Pad
+                  </button>
+                </div>
 
-            <form onSubmit={handleSaveRx} className="mt-4 space-y-3">
-              {rxMode === 'photo' ? (
-                <>
-                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/50 p-6 text-center hover:bg-sky-50">
-                    <Camera className="h-8 w-8 text-sky-600" />
-                    <span className="mt-2 text-sm font-bold text-slate-800">
-                      {rxFile ? rxFile.name : 'Tap to Snap or Upload Rx Pad Photo'}
-                    </span>
-                    <span className="mt-1 text-xs text-slate-500">
-                      Supports mobile camera directly (JPEG/PNG)
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={(e) => setRxFile(e.target.files?.[0] || null)}
-                      className="hidden"
-                    />
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Optional quick note (e.g. Review after 5 days)"
-                    value={rxNotes}
-                    onChange={(e) => setRxNotes(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
-                  />
-                </>
-              ) : (
-                <>
-                  <input
-                    type="text"
-                    placeholder="Diagnosis (e.g. Viral Fever)"
-                    value={rxDiagnosis}
-                    onChange={(e) => setRxDiagnosis(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
-                  />
-                  <textarea
-                    rows={4}
-                    placeholder={'Medicines (one per line: Name | Dosage | Days)\nParacetamol 650 | 1-0-1 | 3 days'}
-                    value={rxMedsText}
-                    onChange={(e) => setRxMedsText(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Advice / Follow-up notes"
-                    value={rxNotes}
-                    onChange={(e) => setRxNotes(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
-                  />
-                </>
-              )}
+                <div className="mt-4 space-y-3">
+                  {rxMode === 'photo' ? (
+                    <>
+                      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/50 p-4 text-center hover:bg-sky-50">
+                        {rxPreviewUrl ? (
+                          <img
+                            src={rxPreviewUrl}
+                            alt="Prescription preview"
+                            className="max-h-48 w-full rounded-xl object-contain bg-white"
+                          />
+                        ) : (
+                          <Camera className="h-8 w-8 text-sky-600" />
+                        )}
+                        <span className="mt-2 text-sm font-bold text-slate-800">
+                          {rxFile ? `${rxFile.name} (tap to change)` : 'Tap to Snap or Upload Rx Pad Photo'}
+                        </span>
+                        <span className="mt-1 text-xs text-slate-500">
+                          Supports mobile camera directly (JPEG/PNG)
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={(e) => setRxFile(e.target.files?.[0] || null)}
+                          className="hidden"
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Optional quick note (e.g. Review after 5 days)"
+                        value={rxNotes}
+                        onChange={(e) => setRxNotes(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        placeholder="Diagnosis (e.g. Viral Fever)"
+                        value={rxDiagnosis}
+                        onChange={(e) => setRxDiagnosis(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
+                      />
+                      <textarea
+                        rows={4}
+                        placeholder={
+                          'Medicines (one per line: Name | Dosage | Days)\nParacetamol 650 | 1-0-1 | 3 days'
+                        }
+                        value={rxMedsText}
+                        onChange={(e) => setRxMedsText(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Advice / Follow-up notes"
+                        value={rxNotes}
+                        onChange={(e) => setRxNotes(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </>
+                  )}
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl bg-sky-600 py-3 text-sm font-bold text-white hover:bg-sky-700"
-              >
-                Save Rx & Send on WhatsApp
-              </button>
-            </form>
+                  <button
+                    type="button"
+                    disabled={rxMode === 'photo' ? !rxFile : !rxDiagnosis.trim() && !rxMedsText.trim()}
+                    onClick={() => setRxStep('preview')}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    <Eye className="h-4 w-4" />
+                    Preview Prescription
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="mt-4 space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2 text-xs">
+                    <span className="font-bold text-slate-900">
+                      {rxAppt.patientName} (#{rxAppt.tokenNumber})
+                    </span>
+                    <span className="text-slate-500">Dr. {board?.doctor.name}</span>
+                  </div>
+
+                  {rxMode === 'photo' && rxPreviewUrl ? (
+                    <div className="mt-3">
+                      <img
+                        src={rxPreviewUrl}
+                        alt="Rx upload preview"
+                        className="max-h-64 w-full rounded-xl border border-slate-200 bg-white object-contain"
+                      />
+                      {rxNotes.trim() && (
+                        <p className="mt-2 text-xs text-slate-700">
+                          <strong>Notes:</strong> {rxNotes}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-2 text-xs">
+                      {rxDiagnosis.trim() && (
+                        <p className="text-slate-800">
+                          <strong>Diagnosis:</strong> {rxDiagnosis}
+                        </p>
+                      )}
+                      {parseDigitalMeds().length > 0 && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="font-bold text-slate-700">Medicines</p>
+                          <ul className="mt-1 space-y-1">
+                            {parseDigitalMeds().map((m, idx) => (
+                              <li key={idx} className="flex justify-between text-slate-700">
+                                <span className="font-semibold">{m.name}</span>
+                                <span>
+                                  {m.dosage} • {m.duration}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {rxNotes.trim() && (
+                        <p className="text-slate-700">
+                          <strong>Advice:</strong> {rxNotes}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900">
+                  Confirming will save this prescription and send the summary on WhatsApp to{' '}
+                  <strong>+91 {rxAppt.patientPhone}</strong>.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setRxStep('edit')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleSaveRx}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                    {busy ? 'Sending...' : 'Confirm & Send Rx'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -258,6 +258,9 @@ export class AppointmentsService {
     const completed = appointments.filter(
       (a) => a.status === AppointmentStatus.COMPLETED,
     );
+    const noShow = appointments.filter(
+      (a) => a.status === AppointmentStatus.NO_SHOW,
+    );
 
     return {
       date: isoDate,
@@ -266,11 +269,14 @@ export class AppointmentsService {
         name: doctor.clinic.name,
         slug: doctor.clinic.slug,
         locality: doctor.clinic.locality,
+        address: doctor.clinic.address,
+        phone: doctor.clinic.phone,
       },
       doctor: {
         id: doctor.id,
         name: doctor.user.name,
         specialty: doctor.specialty,
+        qualification: doctor.qualification,
         consultationFee: doctor.consultationFee,
         avgConsultMins: doctor.avgConsultMins,
         delayMinutes: doctor.delayMinutes,
@@ -278,11 +284,13 @@ export class AppointmentsService {
       waiting,
       inConsultation,
       completed,
+      noShow,
       stats: {
         total: appointments.length,
         waiting: waiting.length,
         inConsultation: inConsultation.length,
         completed: completed.length,
+        noShow: noShow.length,
       },
     };
   }
