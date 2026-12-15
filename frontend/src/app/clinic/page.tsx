@@ -226,6 +226,8 @@ export default function ClinicWorkspacePage() {
       });
       await loadQueue(auth.accessToken);
       flash(`Doctor delay updated to ${res.delayMinutes} mins`);
+    } catch (err: any) {
+      flash(err?.message || 'Failed to update doctor delay');
     } finally {
       setBusy(false);
     }

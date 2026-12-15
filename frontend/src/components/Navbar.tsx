@@ -33,16 +33,18 @@ export default function Navbar() {
         <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
           {links.map((item) => {
             const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+            const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                   active
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 {item.label}
               </Link>
             );

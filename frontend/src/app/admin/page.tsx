@@ -146,21 +146,33 @@ export default function SuperAdminConsolePage() {
 
   async function handleToggleVerify(id: string) {
     if (!auth) return;
-    await apiFetch(`/admin/clinics/${id}/verify`, { method: 'PATCH', token: auth.accessToken });
-    loadAll(auth.accessToken);
+    try {
+      await apiFetch(`/admin/clinics/${id}/verify`, { method: 'PATCH', token: auth.accessToken });
+      await loadAll(auth.accessToken);
+    } catch (err: any) {
+      flash(err?.message || 'Failed to update verification status');
+    }
   }
 
   async function handleToggleActive(id: string) {
     if (!auth) return;
-    await apiFetch(`/admin/clinics/${id}/toggle-active`, { method: 'PATCH', token: auth.accessToken });
-    loadAll(auth.accessToken);
+    try {
+      await apiFetch(`/admin/clinics/${id}/toggle-active`, { method: 'PATCH', token: auth.accessToken });
+      await loadAll(auth.accessToken);
+    } catch (err: any) {
+      flash(err?.message || 'Failed to update clinic status');
+    }
   }
 
   async function handleRetryLog(id: string) {
     if (!auth) return;
-    await apiFetch(`/admin/whatsapp-logs/${id}/retry`, { method: 'POST', token: auth.accessToken });
-    await loadAll(auth.accessToken);
-    flash('Retried WhatsApp message');
+    try {
+      await apiFetch(`/admin/whatsapp-logs/${id}/retry`, { method: 'POST', token: auth.accessToken });
+      await loadAll(auth.accessToken);
+      flash('Retried WhatsApp message');
+    } catch (err: any) {
+      flash(err?.message || 'Failed to retry WhatsApp message');
+    }
   }
 
   return (

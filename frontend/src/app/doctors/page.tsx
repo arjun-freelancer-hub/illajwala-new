@@ -49,9 +49,11 @@ export default function DoctorsDirectoryPage() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [triageLoading, setTriageLoading] = useState(false);
+  const [error, setError] = useState('');
 
   async function loadDoctors(loc = locality, spec = specialty, q = searchQuery) {
     setLoading(true);
+    setError('');
     const params = new URLSearchParams({ city: 'Patna' });
     if (loc && loc !== 'All Localities') params.set('locality', loc);
     if (spec && spec !== 'All Specialties') params.set('specialty', spec);
@@ -60,6 +62,8 @@ export default function DoctorsDirectoryPage() {
     try {
       const list = await apiFetch<DirectoryDoctor[]>(`/doctors?${params.toString()}`);
       setDoctors(list);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load doctors right now');
     } finally {
       setLoading(false);
     }
@@ -73,6 +77,7 @@ export default function DoctorsDirectoryPage() {
     e.preventDefault();
     if (!symptoms.trim()) return;
     setTriageLoading(true);
+    setError('');
     try {
       const res = await apiFetch<{ specialty: string; reason: string; source: string }>(
         '/ai-triage',
@@ -84,6 +89,8 @@ export default function DoctorsDirectoryPage() {
       setTriageBanner(res);
       setSpecialty(res.specialty);
       loadDoctors(locality, res.specialty, '');
+    } catch (err: any) {
+      setError(err?.message || 'Symptom matcher is temporarily unavailable');
     } finally {
       setTriageLoading(false);
     }
@@ -202,6 +209,16 @@ export default function DoctorsDirectoryPage() {
           {loading ? (
             <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
               Loading verified doctors...
+            </div>
+          ) : error ? (
+            <div className="col-span-full rounded-2xl border border-rose-200 bg-white p-8 text-center">
+              <p className="text-sm font-medium text-rose-700">{error}</p>
+              <button
+                onClick={() => loadDoctors()}
+                className="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Retry
+              </button>
             </div>
           ) : doctors.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-600">

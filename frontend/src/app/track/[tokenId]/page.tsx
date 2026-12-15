@@ -107,11 +107,23 @@ export default function LiveTokenTrackerPage() {
     };
   }, [data?.doctorId, data?.appointmentDate]);
 
+  // Fallback polling when WebSocket is disconnected and visit is still active
+  useEffect(() => {
+    if (connected || !data) return;
+    if (data.status === 'COMPLETED' || data.status === 'NO_SHOW') return;
+
+    const timer = setInterval(() => {
+      loadTracker();
+    }, 15000);
+
+    return () => clearInterval(timer);
+  }, [connected, data?.status, tokenId]);
+
   const effectiveAhead =
-    data?.status === 'COMPLETED' || data?.status === 'IN_CONSULTATION'
+    data?.status === 'COMPLETED' ||
+    data?.status === 'IN_CONSULTATION' ||
+    data?.status === 'NO_SHOW'
       ? 0
-      : currentToken > 0
-      ? Math.max(0, (data?.tokenNumber || 0) - currentToken)
       : data?.tokensAhead ?? 0;
 
   const estimatedWait = effectiveAhead * (data?.avgConsultMins || 10) + delayMinutes;
@@ -184,6 +196,11 @@ export default function LiveTokenTrackerPage() {
                   <div className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-50 p-4 font-bold text-emerald-800">
                     <CheckCircle2 className="h-5 w-5" />
                     Consultation Completed — Thank you for visiting!
+                  </div>
+                ) : data.status === 'NO_SHOW' ? (
+                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-rose-50 p-4 text-center text-sm font-bold text-rose-800">
+                    <AlertTriangle className="h-5 w-5 shrink-0" />
+                    Marked as No-Show — Please contact the clinic reception desk to re-queue.
                   </div>
                 ) : data.status === 'IN_CONSULTATION' ||
                   (currentToken > 0 && currentToken === data.tokenNumber) ? (

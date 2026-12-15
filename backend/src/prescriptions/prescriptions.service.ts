@@ -27,12 +27,27 @@ export class PrescriptionsService {
     if (!user.clinicId) {
       throw new ForbiddenException('Staff user must belong to a clinic');
     }
+    if (!appointmentId || !appointmentId.trim()) {
+      throw new BadRequestException('appointmentId is required');
+    }
     if (!file) {
       throw new BadRequestException('Prescription photo file is required');
     }
 
+    const allowedMimeTypes = new Set([
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/heic',
+      'image/heif',
+    ]);
+    if (file.mimetype && !allowedMimeTypes.has(file.mimetype.toLowerCase())) {
+      throw new BadRequestException('Only image files (JPG, PNG, WebP, HEIC) are allowed for prescriptions');
+    }
+
     const appt = await this.prisma.appointment.findUnique({
-      where: { id: appointmentId },
+      where: { id: appointmentId.trim() },
       include: { clinic: true, invoice: true },
     });
     if (!appt) throw new NotFoundException('Appointment not found');
@@ -40,7 +55,8 @@ export class PrescriptionsService {
       throw new ForbiddenException('Tenant isolation violation');
     }
 
-    const ext = (file.originalname.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '');
+    const rawExt = (file.originalname.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ext = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(rawExt) ? rawExt : 'jpg';
     const key = `prescriptions/${appt.clinicId}/${appt.id}_${Date.now()}.${ext}`;
     const imageUrl = await this.storage.uploadBuffer(key, file.buffer, file.mimetype || 'image/jpeg');
 
