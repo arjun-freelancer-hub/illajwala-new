@@ -472,7 +472,7 @@ export default function ClinicWorkspacePage() {
                     </span>
                   </div>
                   <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
-                    Dr. {board.doctor.name} — Live Queue Board
+                    {board.doctor.name} — Live Queue Board
                   </h1>
                 </div>
 
@@ -1256,7 +1256,7 @@ export default function ClinicWorkspacePage() {
                     </div>
                     <div className="flex justify-between">
                       <span>Doctor:</span>
-                      <span className="font-semibold text-slate-800">Dr. {board?.doctor.name}</span>
+                      <span className="font-semibold text-slate-800">{board?.doctor.name}</span>
                     </div>
                   </div>
 
@@ -1427,7 +1427,7 @@ export default function ClinicWorkspacePage() {
                     <span className="font-bold text-slate-900">
                       {rxAppt.patientName} (#{rxAppt.tokenNumber})
                     </span>
-                    <span className="text-slate-500">Dr. {board?.doctor.name}</span>
+                    <span className="text-slate-500">{board?.doctor.name}</span>
                   </div>
 
                   {rxMode === 'photo' && rxPreviewUrl ? (

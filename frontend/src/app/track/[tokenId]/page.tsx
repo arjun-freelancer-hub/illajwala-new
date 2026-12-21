@@ -163,7 +163,7 @@ export default function LiveTokenTrackerPage() {
                 </span>
               </div>
 
-              <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Dr. {data.doctorName}</h1>
+              <h1 className="mt-2 text-2xl font-extrabold text-slate-900">{data.doctorName}</h1>
               <p className="text-sm text-slate-600">
                 {data.specialty} • Patient: <span className="font-semibold">{data.patientName}</span>
               </p>
@@ -206,7 +206,7 @@ export default function LiveTokenTrackerPage() {
                 ) : data.status === 'IN_CONSULTATION' ||
                   (currentToken > 0 && currentToken === data.tokenNumber) ? (
                   <div className="rounded-2xl bg-emerald-600 p-4 text-center font-bold text-white shadow-sm">
-                    It is your turn! Please proceed to Dr. {data.doctorName}&rsquo;s cabin.
+                    It is your turn! Please proceed to {data.doctorName}&rsquo;s cabin.
                   </div>
                 ) : effectiveAhead <= 3 && currentToken > 0 ? (
                   <div className="rounded-2xl bg-amber-100 p-4 text-center text-sm font-bold text-amber-900">

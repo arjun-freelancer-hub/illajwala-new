@@ -127,7 +127,7 @@ export default function ClinicLandingPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: bg }}>
+    <div className="flex min-h-screen flex-col" style={{ backgroundColor: bg }}>
       {/* Optional Announcement Bar */}
       {clinic && branding.announcement && (
         <div
@@ -193,7 +193,7 @@ export default function ClinicLandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">
         {loading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">
             Loading clinic page...
@@ -387,7 +387,7 @@ export default function ClinicLandingPage() {
                             <Stethoscope className="h-3.5 w-3.5" />
                             {doc.specialty}
                           </p>
-                          <h2 className="mt-1 text-xl font-bold text-slate-900">Dr. {doc.name}</h2>
+                          <h2 className="mt-1 text-xl font-bold text-slate-900">{doc.name}</h2>
                           <p className="text-sm text-slate-600">{doc.qualification}</p>
                           <p className="mt-1 text-xs text-slate-400">Reg No: {doc.registrationNo}</p>
                         </div>
@@ -522,7 +522,7 @@ export default function ClinicLandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="no-print mt-10 border-t border-slate-200/80 bg-white/80 py-5">
+      <footer className="no-print mt-auto border-t border-slate-200/80 bg-white/80 py-5">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500">
           <span>
             Powered by{' '}
@@ -562,7 +562,7 @@ export default function ClinicLandingPage() {
             <h3 className="mt-1 text-xl font-extrabold text-slate-900">{clinic.name}</h3>
             {selectedDoctor && (
               <p className="text-sm font-medium text-slate-600">
-                Dr. {selectedDoctor.name} • {selectedDoctor.specialty}
+                {selectedDoctor.name} • {selectedDoctor.specialty}
               </p>
             )}
 

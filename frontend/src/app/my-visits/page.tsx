@@ -206,7 +206,7 @@ export default function PatientHealthLockerPage() {
                         </span>
                         <h2 className="mt-0.5 flex items-center gap-1.5 text-lg font-bold text-slate-900">
                           <Stethoscope className="h-4 w-4 text-slate-400" />
-                          Dr. {v.doctor.user.name} ({v.doctor.specialty})
+                          {v.doctor.user.name} ({v.doctor.specialty})
                         </h2>
                         <p className="text-xs text-slate-500">
                           Date: {v.appointmentDate.slice(0, 10)} • Token #{v.tokenNumber} • Status:{' '}

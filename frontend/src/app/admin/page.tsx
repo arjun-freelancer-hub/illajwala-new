@@ -474,7 +474,7 @@ export default function SuperAdminConsolePage() {
                       <td className="py-3 pr-4 text-xs text-slate-700">
                         {c.doctors.map((d) => (
                           <div key={d.id}>
-                            Dr. {d.user.name} • {d.specialty} (₹{d.consultationFee})
+                            {d.user.name} • {d.specialty} (₹{d.consultationFee})
                           </div>
                         ))}
                       </td>

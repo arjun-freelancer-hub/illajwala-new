@@ -55,7 +55,7 @@ export class BillingService {
       doc.fontSize(9).font('Helvetica');
       doc.text(`Receipt No: ${params.invoiceNumber}`);
       doc.text(`Date: ${params.dateStr}    |    Token: #${params.tokenNumber}`);
-      doc.text(`Doctor: Dr. ${params.doctorName} (${params.doctorQual})`);
+      doc.text(`Doctor: ${params.doctorName} (${params.doctorQual})`);
       doc.text(`Patient: ${params.patientName} (${params.patientPhone})`);
       doc.text(`Payment Mode: ${params.paymentMode}`);
       doc.moveDown(0.7);

@@ -263,7 +263,7 @@ export default function DoctorsDirectoryPage() {
                       ₹{doc.consultationFee}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-xl font-bold text-slate-900">Dr. {doc.name}</h2>
+                  <h2 className="mt-2 text-xl font-bold text-slate-900">{doc.name}</h2>
                   <p className="text-xs font-medium text-slate-500">{doc.qualification}</p>
 
                   <div className="mt-4 space-y-1 text-sm text-slate-600">
