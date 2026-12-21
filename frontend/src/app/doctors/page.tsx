@@ -29,21 +29,20 @@ interface DirectoryDoctor {
   };
 }
 
-const LOCALITIES = ['All Localities', 'Boring Road', 'Kankarbagh', 'Bailey Road', 'Rajendra Nagar'];
-const SPECIALTIES = [
-  'All Specialties',
-  'General Physician',
-  'Dentist',
-  'Orthopedic',
-  'Gynecologist',
-  'Pediatrician',
-  'Dermatologist',
-];
+interface DoctorFiltersResponse {
+  localities: string[];
+  specialties: string[];
+}
+
+const ALL_LOCALITIES = 'All Localities';
+const ALL_SPECIALTIES = 'All Specialties';
 
 export default function DoctorsDirectoryPage() {
   const [doctors, setDoctors] = useState<DirectoryDoctor[]>([]);
-  const [locality, setLocality] = useState('All Localities');
-  const [specialty, setSpecialty] = useState('All Specialties');
+  const [localities, setLocalities] = useState<string[]>([]);
+  const [specialties, setSpecialties] = useState<string[]>([]);
+  const [locality, setLocality] = useState(ALL_LOCALITIES);
+  const [specialty, setSpecialty] = useState(ALL_SPECIALTIES);
   const [searchQuery, setSearchQuery] = useState('');
   const [symptoms, setSymptoms] = useState('');
   const [triageBanner, setTriageBanner] = useState<{
@@ -74,6 +73,18 @@ export default function DoctorsDirectoryPage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    apiFetch<DoctorFiltersResponse>(API_ENDPOINTS.DOCTORS.FILTERS('Patna'))
+      .then((res) => {
+        setLocalities(res.localities || []);
+        setSpecialties(res.specialties || []);
+      })
+      .catch(() => {
+        setLocalities([]);
+        setSpecialties([]);
+      });
+  }, []);
 
   useEffect(() => {
     loadDoctors();
@@ -169,7 +180,8 @@ export default function DoctorsDirectoryPage() {
               onChange={(e) => setLocality(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
             >
-              {LOCALITIES.map((loc) => (
+              <option value={ALL_LOCALITIES}>{ALL_LOCALITIES}</option>
+              {localities.map((loc) => (
                 <option key={loc} value={loc}>
                   {loc}
                 </option>
@@ -181,7 +193,11 @@ export default function DoctorsDirectoryPage() {
               onChange={(e) => setSpecialty(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
             >
-              {SPECIALTIES.map((spec) => (
+              <option value={ALL_SPECIALTIES}>{ALL_SPECIALTIES}</option>
+              {specialty !== ALL_SPECIALTIES && !specialties.includes(specialty) && (
+                <option value={specialty}>{specialty}</option>
+              )}
+              {specialties.map((spec) => (
                 <option key={spec} value={spec}>
                   {spec}
                 </option>

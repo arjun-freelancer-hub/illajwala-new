@@ -19,6 +19,8 @@ export const API_ENDPOINTS = {
 
   DOCTORS: {
     LIST: (queryString?: string) => (queryString ? `/doctors?${queryString}` : '/doctors'),
+    FILTERS: (city?: string) =>
+      city ? `/doctors/filters?city=${encodeURIComponent(city)}` : '/doctors/filters',
   },
 
   AI_TRIAGE: {

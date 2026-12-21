@@ -9,8 +9,8 @@ import { ShieldCheck } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState('9999999999');
-  const [password, setPassword] = useState('Admin@123');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,7 +27,7 @@ export default function AdminLoginPage() {
         throw new Error('Super Admin role required');
       }
       setAuth('admin', res);
-      router.push('/admin');
+      router.replace('/admin');
     } catch (err: any) {
       setError(err?.message || 'Admin login failed');
       setLoading(false);
@@ -55,6 +55,8 @@ export default function AdminLoginPage() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                placeholder="Enter 10-digit admin phone"
+                autoComplete="username"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
             </div>
@@ -66,6 +68,8 @@ export default function AdminLoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                autoComplete="current-password"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
             </div>

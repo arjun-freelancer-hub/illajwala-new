@@ -104,7 +104,7 @@ export default function SuperAdminConsolePage() {
     } catch (err: any) {
       if (err?.message?.toLowerCase().includes('unauthorized') || err?.message?.toLowerCase().includes('forbidden')) {
         clearAuth('admin');
-        router.push('/admin/login');
+        router.replace('/admin/login');
       }
     } finally {
       setLoading(false);
@@ -114,7 +114,7 @@ export default function SuperAdminConsolePage() {
   useEffect(() => {
     const saved = getAuth('admin');
     if (!saved) {
-      router.push('/admin/login');
+      router.replace('/admin/login');
       return;
     }
     setLocalAuth(saved);
@@ -190,6 +190,17 @@ export default function SuperAdminConsolePage() {
     } catch (err: any) {
       flash(err?.message || 'Failed to retry WhatsApp message');
     }
+  }
+
+  if (!auth) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <Navbar />
+        <main className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-500">
+          Checking admin session...
+        </main>
+      </div>
+    );
   }
 
   return (

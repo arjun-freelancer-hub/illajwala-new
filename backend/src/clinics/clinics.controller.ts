@@ -45,6 +45,11 @@ export class ClinicsController {
     return this.clinicsService.getPublicClinicBySlug(slug);
   }
 
+  @Get('doctors/filters')
+  getDoctorFilters(@Query('city') city?: string) {
+    return this.clinicsService.getDoctorFilters(city);
+  }
+
   @Get('doctors')
   searchDoctors(
     @Query('city') city?: string,

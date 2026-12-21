@@ -9,8 +9,8 @@ import { Stethoscope } from 'lucide-react';
 
 export default function ClinicLoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState('9876543211');
-  const [password, setPassword] = useState('Staff@123');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -49,30 +49,7 @@ export default function ClinicLoginPage() {
             Sign in to manage today&rsquo;s live token queue, billing, and Rx uploads.
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPhone('9876543211');
-                setPassword('Staff@123');
-              }}
-              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-            >
-              Demo Receptionist (City Care)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPhone('9876543210');
-                setPassword('Doctor@123');
-              }}
-              className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-            >
-              Demo Doctor (Dr. Verma)
-            </button>
-          </div>
-
-          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700">Phone Number</label>
               <input
@@ -80,6 +57,8 @@ export default function ClinicLoginPage() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                placeholder="Enter 10-digit phone number"
+                autoComplete="username"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
             </div>
@@ -91,6 +70,8 @@ export default function ClinicLoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                autoComplete="current-password"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
             </div>

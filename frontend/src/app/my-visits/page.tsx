@@ -20,7 +20,7 @@ interface PatientVisit {
 
 export default function PatientHealthLockerPage() {
   const [auth, setLocalAuth] = useState<StoredAuth | null>(null);
-  const [phone, setPhone] = useState('9123456701');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpRequested, setOtpRequested] = useState(false);
   const [devOtpHint, setDevOtpHint] = useState('');

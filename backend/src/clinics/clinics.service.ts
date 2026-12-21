@@ -241,6 +241,39 @@ export class ClinicsService {
     };
   }
 
+  async getDoctorFilters(city?: string) {
+    const clinicWhere = {
+      isVerified: true,
+      isActive: true,
+      ...(city ? { city: { contains: city, mode: 'insensitive' as const } } : {}),
+    };
+
+    const [clinics, doctors] = await Promise.all([
+      this.prisma.clinic.findMany({
+        where: clinicWhere,
+        select: { locality: true },
+        distinct: ['locality'],
+        orderBy: { locality: 'asc' },
+      }),
+      this.prisma.doctor.findMany({
+        where: { clinic: clinicWhere },
+        select: { specialty: true },
+        distinct: ['specialty'],
+        orderBy: { specialty: 'asc' },
+      }),
+    ]);
+
+    const localities = Array.from(
+      new Set(clinics.map((c) => c.locality.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+
+    const specialties = Array.from(
+      new Set(doctors.map((d) => d.specialty.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+
+    return { localities, specialties };
+  }
+
   async searchVerifiedDoctors(filters: {
     city?: string;
     locality?: string;
