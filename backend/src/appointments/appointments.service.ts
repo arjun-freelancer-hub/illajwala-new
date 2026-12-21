@@ -13,6 +13,8 @@ import {
   AddDelayDto,
   BookAppointmentDto,
   CallNextDto,
+  ReorderQueueDto,
+  UpdatePaymentStatusDto,
   WalkInAppointmentDto,
 } from './appointments.dto';
 
@@ -89,6 +91,15 @@ export class AppointmentsService {
             });
 
             const nextToken = (lastAppt?.tokenNumber ?? 0) + 1;
+            const lastOrderAppt = await tx.appointment.findFirst({
+              where: {
+                doctorId: params.doctorId,
+                appointmentDate: params.dateObj,
+              },
+              orderBy: { queueOrder: 'desc' },
+              select: { queueOrder: true },
+            });
+            const nextOrder = Math.max(nextToken, (lastOrderAppt?.queueOrder ?? 0) + 1);
 
             return tx.appointment.create({
               data: {
@@ -99,6 +110,7 @@ export class AppointmentsService {
                 patientAge: params.patientAge ?? null,
                 appointmentDate: params.dateObj,
                 tokenNumber: nextToken,
+                queueOrder: nextOrder,
                 status: params.isWalkIn ? AppointmentStatus.CHECKED_IN : AppointmentStatus.BOOKED,
                 isWalkIn: params.isWalkIn,
                 checkedInAt: params.isWalkIn ? new Date() : null,
@@ -242,7 +254,7 @@ export class AppointmentsService {
         doctorId: doctor.id,
         appointmentDate: dateObj,
       },
-      orderBy: { tokenNumber: 'asc' },
+      orderBy: [{ queueOrder: 'asc' }, { tokenNumber: 'asc' }],
       include: {
         invoice: true,
         prescription: true,
@@ -313,7 +325,7 @@ export class AppointmentsService {
       },
     });
 
-    // Advance next waiting patient
+    // Advance next waiting patient (respects receptionist's rearranged order)
     const nextPatient = await this.prisma.appointment.findFirst({
       where: {
         clinicId: doctor.clinicId,
@@ -321,7 +333,7 @@ export class AppointmentsService {
         appointmentDate: dateObj,
         status: { in: [AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN] },
       },
-      orderBy: { tokenNumber: 'asc' },
+      orderBy: [{ queueOrder: 'asc' }, { tokenNumber: 'asc' }],
     });
 
     if (!nextPatient) {
@@ -420,6 +432,71 @@ export class AppointmentsService {
     return updated;
   }
 
+  async updatePaymentStatus(
+    user: AuthUser,
+    appointmentId: string,
+    dto: UpdatePaymentStatusDto,
+  ) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const appt = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    if (!appt) throw new NotFoundException('Appointment not found');
+    if (appt.clinicId !== user.clinicId) {
+      throw new ForbiddenException('Tenant isolation violation: appointment belongs to another clinic');
+    }
+
+    const updated = await this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        feePaid: dto.feePaid,
+        paidAmount: dto.feePaid ? (dto.paidAmount ?? null) : null,
+        // Automatically mark patient checked in if they paid at reception while still BOOKED
+        ...(dto.feePaid && appt.status === AppointmentStatus.BOOKED
+          ? { status: AppointmentStatus.CHECKED_IN, checkedInAt: new Date() }
+          : {}),
+      },
+    });
+
+    const isoDate = appt.appointmentDate.toISOString().slice(0, 10);
+    await this.emitRoomSnapshot(appt.doctorId, appt.appointmentDate, isoDate);
+
+    return updated;
+  }
+
+  async reorderQueue(user: AuthUser, dto: ReorderQueueDto) {
+    const doctor = await this.resolveDoctorForStaff(user, dto.doctorId);
+    const { dateObj, isoDate } = this.normalizeDate(dto.appointmentDate);
+
+    const uniqueIds = Array.from(new Set(dto.orderedIds));
+    const validAppointments = await this.prisma.appointment.findMany({
+      where: {
+        id: { in: uniqueIds },
+        clinicId: doctor.clinicId,
+        doctorId: doctor.id,
+        appointmentDate: dateObj,
+      },
+      select: { id: true },
+    });
+
+    const validSet = new Set(validAppointments.map((a) => a.id));
+    const orderedValidIds = uniqueIds.filter((id) => validSet.has(id));
+
+    await this.prisma.$transaction(
+      orderedValidIds.map((id, index) =>
+        this.prisma.appointment.update({
+          where: { id },
+          data: { queueOrder: index + 1 },
+        }),
+      ),
+    );
+
+    await this.emitRoomSnapshot(doctor.id, dateObj, isoDate);
+
+    return { ok: true, count: orderedValidIds.length };
+  }
+
   async getPublicTracker(appointmentId: string) {
     const appt = await this.prisma.appointment.findUnique({
       where: { id: appointmentId },
@@ -452,8 +529,11 @@ export class AppointmentsService {
         where: {
           doctorId: appt.doctorId,
           appointmentDate: appt.appointmentDate,
-          tokenNumber: { lt: appt.tokenNumber },
           status: { in: [AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN] },
+          OR: [
+            { queueOrder: { lt: appt.queueOrder } },
+            { queueOrder: appt.queueOrder, tokenNumber: { lt: appt.tokenNumber } },
+          ],
         },
       }),
     ]);

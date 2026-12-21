@@ -8,6 +8,8 @@ import {
   AddDelayDto,
   BookAppointmentDto,
   CallNextDto,
+  ReorderQueueDto,
+  UpdatePaymentStatusDto,
   UpdateStatusDto,
   WalkInAppointmentDto,
 } from './appointments.dto';
@@ -68,5 +70,23 @@ export class AppointmentsController {
     @Body() dto: UpdateStatusDto,
   ) {
     return this.appointmentsService.updateStatus(user, id, dto.status);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  @Patch(':id/payment')
+  updatePayment(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdatePaymentStatusDto,
+  ) {
+    return this.appointmentsService.updatePaymentStatus(user, id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  @Post('reorder')
+  reorderQueue(@CurrentUser() user: AuthUser, @Body() dto: ReorderQueueDto) {
+    return this.appointmentsService.reorderQueue(user, dto);
   }
 }

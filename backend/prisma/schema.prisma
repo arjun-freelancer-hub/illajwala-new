@@ -99,6 +99,9 @@ model Appointment {
   patientAge      Int?
   appointmentDate DateTime          @db.Date
   tokenNumber     Int
+  queueOrder      Int               @default(0)
+  feePaid         Boolean           @default(false)
+  paidAmount      Int?
   status          AppointmentStatus @default(BOOKED)
   isWalkIn        Boolean           @default(false)
   checkedInAt     DateTime?

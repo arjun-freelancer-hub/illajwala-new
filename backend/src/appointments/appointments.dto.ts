@@ -1,4 +1,7 @@
 import {
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -88,4 +91,29 @@ export class AddDelayDto {
 export class UpdateStatusDto {
   @IsEnum(AppointmentStatus)
   status: AppointmentStatus;
+}
+
+export class UpdatePaymentStatusDto {
+  @IsBoolean()
+  feePaid: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  paidAmount?: number;
+}
+
+export class ReorderQueueDto {
+  @IsOptional()
+  @IsString()
+  doctorId?: string;
+
+  @IsOptional()
+  @IsString()
+  appointmentDate?: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsString({ each: true })
+  orderedIds: string[];
 }

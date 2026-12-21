@@ -70,6 +70,9 @@ export default function SuperAdminConsolePage() {
   const [logs, setLogs] = useState<WhatsAppLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+  const [togglingVerifyId, setTogglingVerifyId] = useState<string | null>(null);
+  const [togglingActiveId, setTogglingActiveId] = useState<string | null>(null);
+  const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
 
   // Onboarding form
   const [showForm, setShowForm] = useState(false);
@@ -177,33 +180,42 @@ export default function SuperAdminConsolePage() {
   }
 
   async function handleToggleVerify(id: string) {
-    if (!auth) return;
+    if (!auth || togglingVerifyId) return;
+    setTogglingVerifyId(id);
     try {
       await apiFetch(API_ENDPOINTS.ADMIN.VERIFY_CLINIC(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
       flash(err?.message || 'Failed to update verification status');
+    } finally {
+      setTogglingVerifyId(null);
     }
   }
 
   async function handleToggleActive(id: string) {
-    if (!auth) return;
+    if (!auth || togglingActiveId) return;
+    setTogglingActiveId(id);
     try {
       await apiFetch(API_ENDPOINTS.ADMIN.TOGGLE_CLINIC_ACTIVE(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
       flash(err?.message || 'Failed to update clinic status');
+    } finally {
+      setTogglingActiveId(null);
     }
   }
 
   async function handleRetryLog(id: string) {
-    if (!auth) return;
+    if (!auth || retryingLogId) return;
+    setRetryingLogId(id);
     try {
       await apiFetch(API_ENDPOINTS.ADMIN.RETRY_WHATSAPP_LOG(id), { method: 'POST', token: auth.accessToken });
       await loadAll(auth.accessToken);
       flash('Retried WhatsApp message');
     } catch (err: any) {
       flash(err?.message || 'Failed to retry WhatsApp message');
+    } finally {
+      setRetryingLogId(null);
     }
   }
 
@@ -490,24 +502,41 @@ export default function SuperAdminConsolePage() {
                           </button>
                           <button
                             onClick={() => handleToggleVerify(c.id)}
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            disabled={togglingVerifyId === c.id}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold disabled:opacity-60 ${
                               c.isVerified
-                                ? 'bg-sky-100 text-sky-800'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'bg-sky-100 text-sky-800 hover:bg-sky-200'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             }`}
                           >
-                            <BadgeCheck className="h-3 w-3" />
-                            {c.isVerified ? 'Verified' : 'Unverified'}
+                            {togglingVerifyId === c.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <BadgeCheck className="h-3 w-3" />
+                            )}
+                            {togglingVerifyId === c.id
+                              ? 'Updating...'
+                              : c.isVerified
+                                ? 'Verified'
+                                : 'Unverified'}
                           </button>
                           <button
                             onClick={() => handleToggleActive(c.id)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            disabled={togglingActiveId === c.id}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold disabled:opacity-60 ${
                               c.isActive
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
+                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
                             }`}
                           >
-                            {c.isActive ? 'Active' : 'Paused'}
+                            {togglingActiveId === c.id && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
+                            {togglingActiveId === c.id
+                              ? 'Updating...'
+                              : c.isActive
+                                ? 'Active'
+                                : 'Paused'}
                           </button>
                         </div>
                       </td>
@@ -567,10 +596,15 @@ export default function SuperAdminConsolePage() {
                         {log.status === 'FAILED' && (
                           <button
                             onClick={() => handleRetryLog(log.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                            disabled={retryingLogId === log.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                           >
-                            <RefreshCw className="h-3 w-3" />
-                            Retry
+                            {retryingLogId === log.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3 w-3" />
+                            )}
+                            {retryingLogId === log.id ? 'Retrying...' : 'Retry'}
                           </button>
                         )}
                       </td>

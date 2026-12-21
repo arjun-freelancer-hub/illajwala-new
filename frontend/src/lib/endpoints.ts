@@ -36,6 +36,9 @@ export const API_ENDPOINTS = {
     TRACK: (tokenId: string) => `/appointments/track/${encodeURIComponent(tokenId)}`,
     STATUS: (appointmentId: string) =>
       `/appointments/${encodeURIComponent(appointmentId)}/status`,
+    PAYMENT: (appointmentId: string) =>
+      `/appointments/${encodeURIComponent(appointmentId)}/payment`,
+    REORDER: '/appointments/reorder',
   },
 
   BILLING: {
