@@ -1,0 +1,63 @@
+/**
+ * Centralized API endpoint constants for the Illajwala frontend.
+ * Update any path here once and every page/component will pick it up.
+ */
+export const API_ENDPOINTS = {
+  AUTH: {
+    LOGIN: '/auth/login',
+    PATIENT_REQUEST_OTP: '/auth/patient/request-otp',
+    PATIENT_VERIFY_OTP: '/auth/patient/verify-otp',
+  },
+
+  CLINICS: {
+    BY_DOMAIN: (host: string) => `/clinics/by-domain?host=${encodeURIComponent(host)}`,
+    BY_SLUG: (slug: string) => `/clinics/${encodeURIComponent(slug)}`,
+    ME_SETTINGS: '/clinics/me/settings',
+    ME_DOMAIN: '/clinics/me/domain',
+    ME_BRANDING: '/clinics/me/branding',
+  },
+
+  DOCTORS: {
+    LIST: (queryString?: string) => (queryString ? `/doctors?${queryString}` : '/doctors'),
+  },
+
+  AI_TRIAGE: {
+    MATCH: '/ai-triage',
+  },
+
+  APPOINTMENTS: {
+    BOOK: '/appointments/book',
+    QUEUE: '/appointments/queue',
+    CALL_NEXT: '/appointments/call-next',
+    DELAY: '/appointments/delay',
+    WALK_IN: '/appointments/walk-in',
+    TRACK: (tokenId: string) => `/appointments/track/${encodeURIComponent(tokenId)}`,
+    STATUS: (appointmentId: string) =>
+      `/appointments/${encodeURIComponent(appointmentId)}/status`,
+  },
+
+  BILLING: {
+    CREATE: '/billing',
+  },
+
+  PRESCRIPTIONS: {
+    UPLOAD_PHOTO: '/prescriptions/upload',
+    SAVE_DIGITAL: '/prescriptions/digital',
+  },
+
+  PATIENT: {
+    MY_VISITS: '/patient/my-visits',
+  },
+
+  ADMIN: {
+    STATS: '/admin/stats',
+    CLINICS: '/admin/clinics',
+    VERIFY_CLINIC: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/verify`,
+    TOGGLE_CLINIC_ACTIVE: (id: string) =>
+      `/admin/clinics/${encodeURIComponent(id)}/toggle-active`,
+    CLINIC_DOMAIN: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/domain`,
+    CLINIC_BRANDING: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/branding`,
+    WHATSAPP_LOGS: '/admin/whatsapp-logs',
+    RETRY_WHATSAPP_LOG: (id: string) => `/admin/whatsapp-logs/${encodeURIComponent(id)}/retry`,
+  },
+} as const;

@@ -1,9 +1,169 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  DEFAULT_CLINIC_BRANDING,
+  UpdateClinicBrandingDto,
+  UpdateClinicDomainDto,
+  mergeClinicBranding,
+  normalizeCustomDomain,
+} from '../common/clinic-config';
+import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class ClinicsService {
   constructor(private prisma: PrismaService) {}
+
+  async resolveClinicByDomain(rawHost: string) {
+    const cleanHost = (rawHost || '')
+      .toLowerCase()
+      .trim()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '')
+      .replace(/:\d+$/, '')
+      .replace(/^www\./, '');
+
+    if (!cleanHost) {
+      throw new BadRequestException('host query parameter is required');
+    }
+
+    const clinic = await this.prisma.clinic.findFirst({
+      where: {
+        customDomain: cleanHost,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        customDomain: true,
+        customDomainVerified: true,
+      },
+    });
+
+    if (!clinic) {
+      throw new NotFoundException(`No active clinic configured for domain "${cleanHost}"`);
+    }
+
+    return clinic;
+  }
+
+  async getStaffClinicSettings(user: AuthUser) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const clinic = await this.prisma.clinic.findUnique({
+      where: { id: user.clinicId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        customDomain: true,
+        customDomainVerified: true,
+        branding: true,
+        locality: true,
+        city: true,
+        address: true,
+        phone: true,
+        timings: true,
+        isVerified: true,
+      },
+    });
+
+    if (!clinic) {
+      throw new NotFoundException('Clinic not found');
+    }
+
+    return {
+      ...clinic,
+      branding: mergeClinicBranding(clinic.branding, {}),
+    };
+  }
+
+  async updateStaffClinicDomain(user: AuthUser, dto: UpdateClinicDomainDto) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const clinic = await this.prisma.clinic.findUnique({ where: { id: user.clinicId } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const normalizedDomain =
+      dto.customDomain === undefined
+        ? clinic.customDomain
+        : normalizeCustomDomain(dto.customDomain);
+
+    if (normalizedDomain && normalizedDomain !== clinic.customDomain) {
+      const existing = await this.prisma.clinic.findFirst({
+        where: { customDomain: normalizedDomain, NOT: { id: clinic.id } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException(`Domain "${normalizedDomain}" is already used by another clinic`);
+      }
+    }
+
+    const domainChanged = normalizedDomain !== clinic.customDomain;
+
+    const updated = await this.prisma.clinic.update({
+      where: { id: clinic.id },
+      data: {
+        customDomain: normalizedDomain,
+        customDomainVerified: domainChanged ? false : clinic.customDomainVerified,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        customDomain: true,
+        customDomainVerified: true,
+        branding: true,
+      },
+    });
+
+    return {
+      ...updated,
+      branding: mergeClinicBranding(updated.branding, {}),
+    };
+  }
+
+  async updateStaffClinicBranding(user: AuthUser, dto: UpdateClinicBrandingDto) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const clinic = await this.prisma.clinic.findUnique({
+      where: { id: user.clinicId },
+      select: { id: true, branding: true },
+    });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const nextBranding = mergeClinicBranding(clinic.branding, dto);
+
+    const updated = await this.prisma.clinic.update({
+      where: { id: clinic.id },
+      data: { branding: nextBranding as any },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        customDomain: true,
+        customDomainVerified: true,
+        branding: true,
+      },
+    });
+
+    return {
+      ...updated,
+      branding: nextBranding,
+    };
+  }
 
   async getPublicClinicBySlug(slug: string) {
     const clinic = await this.prisma.clinic.findUnique({
@@ -65,6 +225,12 @@ export class ClinicsService {
       id: clinic.id,
       name: clinic.name,
       slug: clinic.slug,
+      customDomain: clinic.customDomain,
+      customDomainVerified: clinic.customDomainVerified,
+      branding: {
+        ...DEFAULT_CLINIC_BRANDING,
+        ...mergeClinicBranding(clinic.branding, {}),
+      },
       locality: clinic.locality,
       city: clinic.city,
       address: clinic.address,
@@ -115,6 +281,8 @@ export class ClinicsService {
             id: true,
             name: true,
             slug: true,
+            customDomain: true,
+            customDomainVerified: true,
             locality: true,
             city: true,
             address: true,

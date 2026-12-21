@@ -45,25 +45,28 @@ model User {
 }
 
 model Clinic {
-  id            String        @id @default(cuid())
-  name          String
-  slug          String        @unique
-  locality      String
-  city          String        @default("Patna")
-  address       String
-  phone         String?
-  timings       String        @default("10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM")
-  isVerified    Boolean       @default(false)
-  isActive      Boolean       @default(true)
-  whatsappQuota Int           @default(1000)
-  whatsappUsed  Int           @default(0)
-  staff         User[]
-  doctors       Doctor[]
-  appointments  Appointment[]
-  invoices      Invoice[]
-  whatsappLogs  WhatsAppLog[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                   String        @id @default(cuid())
+  name                 String
+  slug                 String        @unique
+  customDomain         String?       @unique
+  customDomainVerified Boolean       @default(false)
+  branding             Json?
+  locality             String
+  city                 String        @default("Patna")
+  address              String
+  phone                String?
+  timings              String        @default("10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM")
+  isVerified           Boolean       @default(false)
+  isActive             Boolean       @default(true)
+  whatsappQuota        Int           @default(1000)
+  whatsappUsed         Int           @default(0)
+  staff                User[]
+  doctors              Doctor[]
+  appointments         Appointment[]
+  invoices             Invoice[]
+  whatsappLogs         WhatsAppLog[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 }
 
 model Doctor {

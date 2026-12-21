@@ -1,5 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import {
+  UpdateClinicBrandingDto,
+  UpdateClinicDomainDto,
+  assertValidSlug,
+  mergeClinicBranding,
+  normalizeCustomDomain,
+} from '../common/clinic-config';
 import { Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
@@ -38,7 +45,7 @@ export class AdminService {
   }
 
   async listClinics() {
-    return this.prisma.clinic.findMany({
+    const clinics = await this.prisma.clinic.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
         doctors: {
@@ -53,13 +60,17 @@ export class AdminService {
         _count: { select: { appointments: true, invoices: true } },
       },
     });
+    return clinics.map((c) => ({
+      ...c,
+      branding: mergeClinicBranding(c.branding, {}),
+    }));
   }
 
   async onboardClinic(dto: CreateClinicOnboardingDto) {
-    const cleanSlug = dto.slug.toLowerCase().trim();
+    const cleanSlug = assertValidSlug(dto.slug);
     const existingSlug = await this.prisma.clinic.findUnique({ where: { slug: cleanSlug } });
     if (existingSlug) {
-      throw new ConflictException(`Clinic slug "/${cleanSlug}" is already taken`);
+      throw new ConflictException(`Clinic subdomain "${cleanSlug}" is already taken`);
     }
 
     const existingPhones = await this.prisma.user.findMany({
@@ -146,6 +157,75 @@ export class AdminService {
       where: { id },
       data: { isActive: !clinic.isActive },
     });
+  }
+
+  async updateClinicDomain(id: string, dto: UpdateClinicDomainDto) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const nextSlug = dto.slug ? assertValidSlug(dto.slug) : clinic.slug;
+    if (nextSlug !== clinic.slug) {
+      const existingSlug = await this.prisma.clinic.findFirst({
+        where: { slug: nextSlug, NOT: { id } },
+        select: { id: true },
+      });
+      if (existingSlug) {
+        throw new ConflictException(`Subdomain "${nextSlug}" is already taken`);
+      }
+    }
+
+    const nextCustomDomain =
+      dto.customDomain === undefined
+        ? clinic.customDomain
+        : normalizeCustomDomain(dto.customDomain);
+
+    if (nextCustomDomain && nextCustomDomain !== clinic.customDomain) {
+      const existingDomain = await this.prisma.clinic.findFirst({
+        where: { customDomain: nextCustomDomain, NOT: { id } },
+        select: { id: true },
+      });
+      if (existingDomain) {
+        throw new ConflictException(
+          `Custom domain "${nextCustomDomain}" is already assigned to another clinic`,
+        );
+      }
+    }
+
+    const domainChanged = nextCustomDomain !== clinic.customDomain;
+
+    return this.prisma.clinic.update({
+      where: { id },
+      data: {
+        slug: nextSlug,
+        customDomain: nextCustomDomain,
+        customDomainVerified:
+          dto.customDomainVerified !== undefined
+            ? dto.customDomainVerified && Boolean(nextCustomDomain)
+            : domainChanged
+              ? false
+              : clinic.customDomainVerified,
+      },
+    });
+  }
+
+  async updateClinicBranding(id: string, dto: UpdateClinicBrandingDto) {
+    const clinic = await this.prisma.clinic.findUnique({
+      where: { id },
+      select: { id: true, branding: true },
+    });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const nextBranding = mergeClinicBranding(clinic.branding, dto);
+
+    const updated = await this.prisma.clinic.update({
+      where: { id },
+      data: { branding: nextBranding as any },
+    });
+
+    return {
+      ...updated,
+      branding: nextBranding,
+    };
   }
 
   async listWhatsAppLogs() {

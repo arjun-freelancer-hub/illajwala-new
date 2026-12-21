@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { apiFetch, clearAuth, getAuth, setAuth, StoredAuth } from '@/lib/api';
+import { API_ENDPOINTS } from '@/lib/endpoints';
 import { Download, FileImage, LogOut, Receipt, Shield, Stethoscope } from 'lucide-react';
 
 interface PatientVisit {
@@ -38,7 +39,7 @@ export default function PatientHealthLockerPage() {
   async function fetchVisits(token: string) {
     setLoading(true);
     try {
-      const list = await apiFetch<PatientVisit[]>('/patient/my-visits', { token });
+      const list = await apiFetch<PatientVisit[]>(API_ENDPOINTS.PATIENT.MY_VISITS, { token });
       setVisits(list);
     } catch (err: any) {
       setError(err?.message || 'Unable to load visits');
@@ -51,7 +52,7 @@ export default function PatientHealthLockerPage() {
     e.preventDefault();
     setError('');
     try {
-      const res = await apiFetch<{ message: string; devOtp?: string }>('/auth/patient/request-otp', {
+      const res = await apiFetch<{ message: string; devOtp?: string }>(API_ENDPOINTS.AUTH.PATIENT_REQUEST_OTP, {
         method: 'POST',
         body: JSON.stringify({ phone: phone.replace(/\D/g, '').slice(-10) }),
       });
@@ -69,7 +70,7 @@ export default function PatientHealthLockerPage() {
     e.preventDefault();
     setError('');
     try {
-      const res = await apiFetch<StoredAuth>('/auth/patient/verify-otp', {
+      const res = await apiFetch<StoredAuth>(API_ENDPOINTS.AUTH.PATIENT_VERIFY_OTP, {
         method: 'POST',
         body: JSON.stringify({
           phone: phone.replace(/\D/g, '').slice(-10),

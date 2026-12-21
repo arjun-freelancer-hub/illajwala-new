@@ -4,8 +4,21 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import ClinicSettingsEditor from '@/components/ClinicSettingsEditor';
 import { apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
-import { BadgeCheck, Building2, ExternalLink, LogOut, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+import { API_ENDPOINTS } from '@/lib/endpoints';
+import { ClinicBranding, ROOT_DOMAIN, getClinicBaseUrl } from '@/lib/domain';
+import {
+  BadgeCheck,
+  Building2,
+  ExternalLink,
+  Globe,
+  LogOut,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 
 interface AdminStats {
   totalClinics: number;
@@ -20,6 +33,9 @@ interface AdminClinic {
   id: string;
   name: string;
   slug: string;
+  customDomain?: string | null;
+  customDomainVerified?: boolean;
+  branding?: Partial<ClinicBranding> | null;
   locality: string;
   city: string;
   isVerified: boolean;
@@ -54,6 +70,7 @@ export default function SuperAdminConsolePage() {
 
   // Onboarding form
   const [showForm, setShowForm] = useState(false);
+  const [editingClinic, setEditingClinic] = useState<AdminClinic | null>(null);
   const [clinicName, setClinicName] = useState('');
   const [slug, setSlug] = useState('');
   const [locality, setLocality] = useState('Boring Road');
@@ -77,9 +94,9 @@ export default function SuperAdminConsolePage() {
   async function loadAll(token: string) {
     try {
       const [s, c, l] = await Promise.all([
-        apiFetch<AdminStats>('/admin/stats', { token }),
-        apiFetch<AdminClinic[]>('/admin/clinics', { token }),
-        apiFetch<WhatsAppLogItem[]>('/admin/whatsapp-logs', { token }),
+        apiFetch<AdminStats>(API_ENDPOINTS.ADMIN.STATS, { token }),
+        apiFetch<AdminClinic[]>(API_ENDPOINTS.ADMIN.CLINICS, { token }),
+        apiFetch<WhatsAppLogItem[]>(API_ENDPOINTS.ADMIN.WHATSAPP_LOGS, { token }),
       ]);
       setStats(s);
       setClinics(c);
@@ -108,7 +125,7 @@ export default function SuperAdminConsolePage() {
     e.preventDefault();
     if (!auth) return;
     try {
-      await apiFetch('/admin/clinics', {
+      await apiFetch(API_ENDPOINTS.ADMIN.CLINICS, {
         method: 'POST',
         token: auth.accessToken,
         body: JSON.stringify({
@@ -147,7 +164,7 @@ export default function SuperAdminConsolePage() {
   async function handleToggleVerify(id: string) {
     if (!auth) return;
     try {
-      await apiFetch(`/admin/clinics/${id}/verify`, { method: 'PATCH', token: auth.accessToken });
+      await apiFetch(API_ENDPOINTS.ADMIN.VERIFY_CLINIC(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
       flash(err?.message || 'Failed to update verification status');
@@ -157,7 +174,7 @@ export default function SuperAdminConsolePage() {
   async function handleToggleActive(id: string) {
     if (!auth) return;
     try {
-      await apiFetch(`/admin/clinics/${id}/toggle-active`, { method: 'PATCH', token: auth.accessToken });
+      await apiFetch(API_ENDPOINTS.ADMIN.TOGGLE_CLINIC_ACTIVE(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
       flash(err?.message || 'Failed to update clinic status');
@@ -167,7 +184,7 @@ export default function SuperAdminConsolePage() {
   async function handleRetryLog(id: string) {
     if (!auth) return;
     try {
-      await apiFetch(`/admin/whatsapp-logs/${id}/retry`, { method: 'POST', token: auth.accessToken });
+      await apiFetch(API_ENDPOINTS.ADMIN.RETRY_WHATSAPP_LOG(id), { method: 'POST', token: auth.accessToken });
       await loadAll(auth.accessToken);
       flash('Retried WhatsApp message');
     } catch (err: any) {
@@ -396,14 +413,22 @@ export default function SuperAdminConsolePage() {
                     <tr key={c.id}>
                       <td className="py-3 pr-4">
                         <p className="font-bold text-slate-900">{c.name}</p>
-                        <Link
-                          href={`/${c.slug}`}
+                        <a
+                          href={getClinicBaseUrl(c)}
                           target="_blank"
+                          rel="noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
                         >
-                          /{c.slug} ({c.locality})
+                          {c.customDomain && c.customDomainVerified
+                            ? c.customDomain
+                            : `${c.slug}.${ROOT_DOMAIN}`}
                           <ExternalLink className="h-3 w-3" />
-                        </Link>
+                        </a>
+                        {c.customDomain && !c.customDomainVerified && (
+                          <p className="text-[10px] font-semibold text-amber-700">
+                            Pending DNS: {c.customDomain}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3 pr-4 text-xs text-slate-700">
                         {c.doctors.map((d) => (
@@ -420,6 +445,13 @@ export default function SuperAdminConsolePage() {
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex flex-wrap gap-1.5">
+                          <button
+                            onClick={() => setEditingClinic(c)}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+                          >
+                            <Globe className="h-3 w-3" />
+                            Domain &amp; Design
+                          </button>
                           <button
                             onClick={() => handleToggleVerify(c.id)}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
@@ -514,6 +546,49 @@ export default function SuperAdminConsolePage() {
           </div>
         </section>
       </main>
+
+      {/* Admin Domain & Branding Modal */}
+      {editingClinic && auth && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:py-10">
+          <div className="w-full max-w-3xl rounded-3xl bg-slate-50 p-5 shadow-2xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900">{editingClinic.name}</h2>
+                <p className="text-xs text-slate-500">
+                  Manage subdomain, custom domain DNS verification, and landing page theme.
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingClinic(null)}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <ClinicSettingsEditor
+              clinic={editingClinic}
+              isAdmin={true}
+              onSaveDomain={async (payload) => {
+                await apiFetch(API_ENDPOINTS.ADMIN.CLINIC_DOMAIN(editingClinic.id), {
+                  method: 'PATCH',
+                  token: auth.accessToken,
+                  body: JSON.stringify(payload),
+                });
+                await loadAll(auth.accessToken);
+              }}
+              onSaveBranding={async (payload) => {
+                await apiFetch(API_ENDPOINTS.ADMIN.CLINIC_BRANDING(editingClinic.id), {
+                  method: 'PATCH',
+                  token: auth.accessToken,
+                  body: JSON.stringify(payload),
+                });
+                await loadAll(auth.accessToken);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

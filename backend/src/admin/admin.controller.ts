@@ -1,5 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { Role } from '../generated/prisma/client';
+import {
+  UpdateClinicBrandingDto,
+  UpdateClinicDomainDto,
+} from '../common/clinic-config';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -35,6 +39,16 @@ export class AdminController {
   @Patch('clinics/:id/toggle-active')
   toggleActive(@Param('id') id: string) {
     return this.adminService.toggleActive(id);
+  }
+
+  @Patch('clinics/:id/domain')
+  updateClinicDomain(@Param('id') id: string, @Body() dto: UpdateClinicDomainDto) {
+    return this.adminService.updateClinicDomain(id, dto);
+  }
+
+  @Patch('clinics/:id/branding')
+  updateClinicBranding(@Param('id') id: string, @Body() dto: UpdateClinicBrandingDto) {
+    return this.adminService.updateClinicBranding(id, dto);
   }
 
   @Get('whatsapp-logs')

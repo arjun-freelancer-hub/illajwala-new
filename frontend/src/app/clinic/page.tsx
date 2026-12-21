@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { io } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
 import { API_BASE_URL, apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
+import { API_ENDPOINTS } from '@/lib/endpoints';
+import { getClinicBaseUrl } from '@/lib/domain';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -23,6 +25,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Settings,
   Trash2,
   UserPlus,
   X,
@@ -124,7 +127,7 @@ export default function ClinicWorkspacePage() {
 
   async function loadQueue(token: string) {
     try {
-      const data = await apiFetch<QueueBoardResponse>('/appointments/queue', { token });
+      const data = await apiFetch<QueueBoardResponse>(API_ENDPOINTS.APPOINTMENTS.QUEUE, { token });
       setBoard(data);
     } catch (err: any) {
       if (err?.message?.toLowerCase().includes('unauthorized')) {
@@ -193,7 +196,7 @@ export default function ClinicWorkspacePage() {
     if (!auth || !board) return;
     setBusy(true);
     try {
-      const res = await apiFetch<{ currentToken: number }>('/appointments/call-next', {
+      const res = await apiFetch<{ currentToken: number }>(API_ENDPOINTS.APPOINTMENTS.CALL_NEXT, {
         method: 'POST',
         token: auth.accessToken,
         body: JSON.stringify({ doctorId: board.doctor.id, appointmentDate: board.date }),
@@ -215,7 +218,7 @@ export default function ClinicWorkspacePage() {
     if (!auth || !board) return;
     setBusy(true);
     try {
-      const res = await apiFetch<{ delayMinutes: number }>('/appointments/delay', {
+      const res = await apiFetch<{ delayMinutes: number }>(API_ENDPOINTS.APPOINTMENTS.DELAY, {
         method: 'POST',
         token: auth.accessToken,
         body: JSON.stringify({
@@ -238,7 +241,7 @@ export default function ClinicWorkspacePage() {
     if (!auth || !board) return;
     setBusy(true);
     try {
-      const created = await apiFetch<{ tokenNumber: number }>('/appointments/walk-in', {
+      const created = await apiFetch<{ tokenNumber: number }>(API_ENDPOINTS.APPOINTMENTS.WALK_IN, {
         method: 'POST',
         token: auth.accessToken,
         body: JSON.stringify({
@@ -265,7 +268,7 @@ export default function ClinicWorkspacePage() {
     if (!auth || !billingAppt) return;
     setBusy(true);
     try {
-      await apiFetch('/billing', {
+      await apiFetch(API_ENDPOINTS.BILLING.CREATE, {
         method: 'POST',
         token: auth.accessToken,
         body: JSON.stringify({
@@ -300,13 +303,13 @@ export default function ClinicWorkspacePage() {
         form.append('appointmentId', rxAppt.id);
         if (rxNotes.trim()) form.append('notes', rxNotes.trim());
 
-        await apiFetch('/prescriptions/upload', {
+        await apiFetch(API_ENDPOINTS.PRESCRIPTIONS.UPLOAD_PHOTO, {
           method: 'POST',
           token: auth.accessToken,
           body: form,
         });
       } else {
-        await apiFetch('/prescriptions/digital', {
+        await apiFetch(API_ENDPOINTS.PRESCRIPTIONS.SAVE_DIGITAL, {
           method: 'POST',
           token: auth.accessToken,
           body: JSON.stringify({
@@ -337,7 +340,7 @@ export default function ClinicWorkspacePage() {
     if (!auth) return;
     setBusy(true);
     try {
-      await apiFetch(`/appointments/${appointmentId}/status`, {
+      await apiFetch(API_ENDPOINTS.APPOINTMENTS.STATUS(appointmentId), {
         method: 'PATCH',
         token: auth.accessToken,
         body: JSON.stringify({ status }),
@@ -404,13 +407,21 @@ export default function ClinicWorkspacePage() {
                     Refresh
                   </button>
                   <Link
-                    href={`/${board.clinic.slug}`}
+                    href="/clinic/settings"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Domain &amp; Design
+                  </Link>
+                  <a
+                    href={getClinicBaseUrl(board.clinic)}
                     target="_blank"
+                    rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Public Booking Page
                     <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                  </a>
                   <button
                     onClick={() => {
                       clearAuth('staff');

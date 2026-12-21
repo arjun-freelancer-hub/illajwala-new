@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { apiFetch } from '@/lib/api';
+import { API_ENDPOINTS } from '@/lib/endpoints';
+import { getClinicBaseUrl } from '@/lib/domain';
 import { ArrowRight, BadgeCheck, MapPin, Search, Sparkles, Stethoscope } from 'lucide-react';
 
 interface DirectoryDoctor {
@@ -18,6 +20,8 @@ interface DirectoryDoctor {
     id: string;
     name: string;
     slug: string;
+    customDomain?: string | null;
+    customDomainVerified?: boolean;
     locality: string;
     city: string;
     address: string;
@@ -60,7 +64,9 @@ export default function DoctorsDirectoryPage() {
     if (q.trim()) params.set('q', q.trim());
 
     try {
-      const list = await apiFetch<DirectoryDoctor[]>(`/doctors?${params.toString()}`);
+      const list = await apiFetch<DirectoryDoctor[]>(
+        API_ENDPOINTS.DOCTORS.LIST(params.toString()),
+      );
       setDoctors(list);
     } catch (err: any) {
       setError(err?.message || 'Unable to load doctors right now');
@@ -80,7 +86,7 @@ export default function DoctorsDirectoryPage() {
     setError('');
     try {
       const res = await apiFetch<{ specialty: string; reason: string; source: string }>(
-        '/ai-triage',
+        API_ENDPOINTS.AI_TRIAGE.MATCH,
         {
           method: 'POST',
           body: JSON.stringify({ symptoms }),
@@ -255,13 +261,13 @@ export default function DoctorsDirectoryPage() {
                   </div>
                 </div>
 
-                <Link
-                  href={`/${doc.clinic.slug}`}
+                <a
+                  href={getClinicBaseUrl(doc.clinic)}
                   className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                 >
                   Book Live Token
                   <ArrowRight className="h-4 w-4" />
-                </Link>
+                </a>
               </div>
             ))
           )}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import { apiFetch, setAuth, StoredAuth } from '@/lib/api';
+import { API_ENDPOINTS } from '@/lib/endpoints';
 import { Stethoscope } from 'lucide-react';
 
 export default function ClinicLoginPage() {
@@ -18,7 +19,7 @@ export default function ClinicLoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await apiFetch<StoredAuth>('/auth/login', {
+      const res = await apiFetch<StoredAuth>(API_ENDPOINTS.AUTH.LOGIN, {
         method: 'POST',
         body: JSON.stringify({ phone, password }),
       });

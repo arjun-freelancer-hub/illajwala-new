@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { io } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
 import { API_BASE_URL, apiFetch } from '@/lib/api';
+import { API_ENDPOINTS } from '@/lib/endpoints';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -63,7 +64,7 @@ export default function LiveTokenTrackerPage() {
   async function loadTracker() {
     if (!tokenId) return;
     try {
-      const res = await apiFetch<TrackerData>(`/appointments/track/${encodeURIComponent(tokenId)}`);
+      const res = await apiFetch<TrackerData>(API_ENDPOINTS.APPOINTMENTS.TRACK(tokenId));
       setData(res);
       setCurrentToken(res.currentToken);
       setDelayMinutes(res.delayMinutes);
