@@ -8,12 +8,12 @@
 
 | Domain | Audience | What It Serves |
 | :--- | :--- | :--- |
-| **`illajwala.com`** / `www.illajwala.com` | Patients | **Find Doctors** (`/doctors`), **My Visits** (`/my-visits`), Live Token Tracker (`/track/[tokenId]`) |
-| **`admin.illajwala.com`** | Super Admin | Clinic onboarding, verification, **Doctors & Staff account/password editing**, **Domain & Design**, WhatsApp logs |
+| **`illajwala.com`** / `www.illajwala.com` | Patients | **Find Doctors** (`/doctors`), **My Visits** (`/my-visits`), Live Token Tracker (`/track/[tokenId]`), **Privacy Policy** (`/privacy`), **Terms** (`/terms`) |
+| **`admin.illajwala.com`** | Super Admin | Clinic onboarding, verification, **Doctors & Staff account creation/editing**, **Domain & Design**, WhatsApp logs |
 | **`<slug>.illajwala.com`** *(or custom domain)* | Patients | Clinic's **custom branded landing page** (colors, layout, logo, banner, about, announcement) |
 | **`<slug>.illajwala.com/book`** | Patients (QR Scan) | **Patient-only QR booking page** (no Counter Login or staff UI) with direct **`My Visits`** access |
 | **`<slug>.illajwala.com/clinic`** | Doctor & Staff | **Live Queue Counter** (`Call Next`, `Walk-In`, `+15m Delay`, **Mark Paid** green queue, **↑/↓ reorder**, Billing Preview, Rx Upload) |
-| **`<slug>.illajwala.com/clinic/settings`** | Doctor & Staff | **Domain Configuration**, **Clinic Address & Contact**, **Logo/Banner/Bill Background uploads (R2)**, & **Landing Page Theme Editor** |
+| **`<slug>.illajwala.com/clinic/settings`** | Doctor & Staff | **Tabbed, mobile-friendly settings** (`?tab=staff\|profile\|domain\|branding`): **Counter Staff** (add/edit/remove multiple logins), **Clinic Info**, **Domain & URLs**, & **Design & Bills** |
 
 > Local dev supports `*.localhost` automatically in Chrome:
 > `http://localhost:3000` • `http://admin.localhost:3000` • `http://<slug>.localhost:3000` • `http://<slug>.localhost:3000/book` • `http://<slug>.localhost:3000/clinic`
@@ -53,18 +53,25 @@ illajwala-new/
 │       │   └── domain.ts     # Branding types, presets & subdomain URL helpers
 │       ├── components/
 │       │   ├── Navbar.tsx                # Context-aware header (Main / Admin / Clinic Counter)
-│       │   ├── ClinicSettingsEditor.tsx  # Reusable Domain, Address, R2 Uploads & Theme editor
-│       │   └── ClinicAccountsEditor.tsx  # Admin modal for editing Doctors/Staff & resetting passwords
+│       │   ├── Footer.tsx                # Shared main-site footer (Doctors, My Visits, Privacy, Terms, Counter Login)
+│       │   ├── ClinicStaffManager.tsx    # Add/edit/remove multiple counter staff logins
+│       │   ├── ClinicSettingsEditor.tsx  # Tabbed Domain, Address, R2 Uploads & Theme editor
+│       │   └── ClinicAccountsEditor.tsx  # Admin modal for adding/editing Doctors & Staff
 │       └── app/
+│           ├── icon.svg                  # Brand SVG favicon
+│           ├── not-found.tsx             # Branded 404 page
+│           ├── error.tsx                 # Branded error boundary
 │           ├── page.tsx                  # Patient-first main landing page
-│           ├── doctors/                  # Dynamic Patna Doctor Directory + AI Symptom Matcher
-│           ├── my-visits/                # OTP-protected Patient Health Locker
-│           ├── track/[tokenId]/          # Real-time WebSocket token tracker (no login)
-│           ├── [clinicSlug]/             # Custom branded clinic landing page
+│           ├── privacy/                  # Privacy Policy page
+│           ├── terms/                    # Terms & Conditions page
+│           ├── doctors/                  # Dynamic Patna Doctor Directory + AI Symptom Matcher (with quick chips)
+│           ├── my-visits/                # OTP-protected Patient Health Locker (digital Rx medicines, resend/change OTP)
+│           ├── track/[tokenId]/          # Real-time WebSocket token tracker (digital Rx medicines + share link)
+│           ├── [clinicSlug]/             # Custom branded clinic landing page (availability badges, accessible cards)
 │           │   └── book/                 # Dedicated patient-only QR booking page
-│           ├── clinic/                   # Role-guarded Receptionist & Doctor POS workspace
-│           │   ├── login/
-│           │   └── settings/             # Domain, Address, Logo/Bill Background & Theme page
+│           ├── clinic/                   # Role-guarded Receptionist & Doctor POS workspace (floating status toasts)
+│           │   ├── login/                # Login with password visibility toggle
+│           │   └── settings/             # Tabbed mobile-friendly settings (?tab=staff|profile|domain|branding)
 │           └── admin/                    # Super Admin console & login
 └── docs/                     # Architecture, API reference & clinic demo playbook
 ```

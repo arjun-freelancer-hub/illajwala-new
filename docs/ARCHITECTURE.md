@@ -23,7 +23,8 @@ Illajwala runs as a **single multi-tenant platform** serving three isolated web 
 ## 2. Host-Based Multi-Tenant Routing (`frontend/src/proxy.ts`)
 
 1. **`illajwala.com` / `www.illajwala.com`**
-   - Patient-only portal: `/`, `/doctors`, `/my-visits`, `/track/[tokenId]`.
+   - Patient-only portal: `/`, `/doctors`, `/my-visits`, `/track/[tokenId]`, `/privacy`, `/terms`.
+   - Branded `not-found.tsx`, `error.tsx`, and SVG favicon (`icon.svg`).
    - `/admin/*` redirects to `https://admin.illajwala.com`.
 2. **`admin.illajwala.com`**
    - Rewrites `/` → `/admin` and `/login` → `/admin/login`.
@@ -39,7 +40,8 @@ Illajwala runs as a **single multi-tenant platform** serving three isolated web 
    - Admin (`admin.illajwala.com`): `Super Admin` badge + `Main Site ↗`.
    - Clinic Root (`<slug>.illajwala.com`): `QR Standee` + `Counter Login` (header & footer).
    - Patient QR Booking (`<slug>.illajwala.com/book`): `My Visits` only (header & footer; no staff UI).
-   - Clinic Counter (`<slug>.illajwala.com/clinic`): `Clinic Counter` badge + `Clinic Page ↗` + multi-doctor switcher when a hospital has 2+ doctors.
+   - Clinic Counter (`<slug>.illajwala.com/clinic`): `Clinic Counter` badge + `Public Site ↗` + multi-doctor switcher when a hospital has 2+ doctors.
+   - Clinic Settings (`<slug>.illajwala.com/clinic/settings`): Tabbed, mobile-optimized workspace synced via `?tab=staff|profile|domain|branding` for **Counter Staff**, **Clinic Info**, **Domain & URLs**, and **Design & Bills**.
 
 ---
 
@@ -71,7 +73,9 @@ Illajwala runs as a **single multi-tenant platform** serving three isolated web 
 - `GET /api/doctors/filters?city=...` returns distinct, sorted `localities` and `specialties` directly from verified, active clinics in Neon—no hardcoded filter lists.
 
 ### F. Mobile-First & iPhone Safari Readiness
-- Global `viewportFit: 'cover'`, `min-h-dvh`, `env(safe-area-inset-*)` header/footer padding.
+- Global `viewportFit: 'cover'`, `min-h-dvh`, `env(safe-area-inset-*)` header/footer padding, and smooth scrolling.
 - `16px` minimum input font size on `≤ 640px` to prevent iOS Safari auto-zoom.
+- Scrollable pill tab bars (`overflow-x-auto`) on `/clinic/settings` and inside `ClinicSettingsEditor` so long settings never stack into a confusing scroll wall.
+- Floating success/error status toasts, Escape-to-close dialogs, skeleton loaders, password visibility toggles, and mobile `inputMode`/`autoComplete` attributes.
 - All modals use scrollable overlays (`overflow-y-auto`) so buttons stay accessible above the mobile keyboard.
 - Global `cursor: pointer` on enabled interactive elements and `:focus-visible` outlines for accessibility.

@@ -45,9 +45,13 @@ export interface ClinicProfilePayload {
   timings?: string;
 }
 
+export type SettingsSection = 'domain' | 'profile' | 'branding';
+
 interface Props {
   clinic: ClinicDomainAndBrandingData;
   isAdmin?: boolean;
+  /** When provided, only this section is rendered (parent controls tabs). */
+  activeSection?: SettingsSection;
   onSaveDomain: (payload: {
     slug?: string;
     customDomain: string | null;
@@ -61,11 +65,16 @@ interface Props {
 export default function ClinicSettingsEditor({
   clinic,
   isAdmin = false,
+  activeSection,
   onSaveDomain,
   onSaveBranding,
   onSaveProfile,
   onUploadAsset,
 }: Props) {
+  const [internalTab, setInternalTab] = useState<SettingsSection>(
+    onSaveProfile ? 'profile' : 'domain',
+  );
+  const currentSection = activeSection ?? internalTab;
   const [slug, setSlug] = useState(clinic.slug);
   const [customDomain, setCustomDomain] = useState(clinic.customDomain || '');
   const [customDomainVerified, setCustomDomainVerified] = useState(
@@ -176,23 +185,65 @@ export default function ClinicSettingsEditor({
     }
   }
 
+  const showTabs = !activeSection;
+  const tabItems: { id: SettingsSection; label: string; icon: typeof Globe }[] = [
+    ...(onSaveProfile ? [{ id: 'profile' as const, label: 'Clinic Info', icon: MapPin }] : []),
+    { id: 'domain', label: 'Domain & URLs', icon: Globe },
+    { id: 'branding', label: 'Design & Bills', icon: Palette },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
+      {showTabs && (
+        <div
+          role="tablist"
+          aria-label="Clinic settings sections"
+          className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs"
+        >
+          {tabItems.map((tab) => {
+            const Icon = tab.icon;
+            const active = currentSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setInternalTab(tab.id);
+                  setMessage('');
+                  setError('');
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap transition sm:text-sm ${
+                  active
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {message && (
-        <div className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">
+        <div className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-xs">
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 border border-rose-200">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
           {error}
         </div>
       )}
 
       {/* Domain Configuration */}
+      {currentSection === 'domain' && (
       <form
         onSubmit={handleSaveDomain}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -329,18 +380,19 @@ export default function ClinicSettingsEditor({
         <button
           type="submit"
           disabled={savingDomain}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
         >
           <Save className="h-4 w-4" />
           {savingDomain ? 'Saving Domain...' : 'Save Domain Settings'}
         </button>
       </form>
+      )}
 
       {/* Clinic Address & Contact (shown on Bills & Public Page) */}
-      {onSaveProfile && (
+      {currentSection === 'profile' && onSaveProfile && (
         <form
           onSubmit={handleSaveProfile}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-emerald-600" />
@@ -422,7 +474,7 @@ export default function ClinicSettingsEditor({
           <button
             type="submit"
             disabled={savingProfile}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
           >
             {savingProfile ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -435,9 +487,10 @@ export default function ClinicSettingsEditor({
       )}
 
       {/* Landing Page Customization */}
+      {currentSection === 'branding' && (
       <form
         onSubmit={handleSaveBranding}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
       >
         <div className="flex items-center gap-2">
           <Palette className="h-5 w-5 text-emerald-600" />
@@ -867,13 +920,14 @@ export default function ClinicSettingsEditor({
         <button
           type="submit"
           disabled={savingBranding}
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-50"
+          className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-50 sm:w-auto"
           style={{ backgroundColor: branding.primaryColor }}
         >
           <Save className="h-4 w-4" />
           {savingBranding ? 'Saving Theme...' : 'Save Landing Page Design'}
         </button>
       </form>
+      )}
     </div>
   );
 }

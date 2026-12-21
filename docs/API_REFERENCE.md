@@ -32,6 +32,7 @@ Frontend route constants: `frontend/src/lib/endpoints.ts` (`API_ENDPOINTS`)
 | `POST` | `/admin/clinics/:id/upload-asset?kind=logo\|banner\|bill-bg` | Upload clinic logo, banner, or bill background directly to Cloudflare R2 |
 | `POST` | `/admin/clinics/:clinicId/doctors` | Add another doctor under an existing hospital/clinic |
 | `PATCH` | `/admin/clinics/:clinicId/doctors/:doctorId` | Update doctor details, login phone, or reset password |
+| `POST` | `/admin/clinics/:clinicId/staff` | Add another receptionist/counter staff login under a clinic |
 | `PATCH` | `/admin/clinics/:clinicId/staff/:userId` | Update receptionist/staff name, login phone, or reset password |
 | `GET` | `/admin/whatsapp-logs` | Recent WhatsApp delivery logs across clinics |
 | `POST` | `/admin/whatsapp-logs/:id/retry` | Retry a failed WhatsApp message |
@@ -49,6 +50,10 @@ Frontend route constants: `frontend/src/lib/endpoints.ts` (`API_ENDPOINTS`)
 | `PATCH` | `/clinics/me/branding` | `DOCTOR`, `RECEPTIONIST` | Update own clinic's theme colors, layout, copy, logo, banner & bill background |
 | `PATCH` | `/clinics/me/profile` | `DOCTOR`, `RECEPTIONIST` | Update own clinic's name, address, locality, city, phone & timings |
 | `POST` | `/clinics/me/upload-asset?kind=logo\|banner\|bill-bg` | `DOCTOR`, `RECEPTIONIST` | Upload JPG/PNG/WebP image to Cloudflare R2; returns `{ url, kind }` |
+| `GET` | `/clinics/me/staff` | `DOCTOR`, `RECEPTIONIST` | List all counter/receptionist staff logins for own clinic |
+| `POST` | `/clinics/me/staff` | `DOCTOR`, `RECEPTIONIST` | Add a new counter/receptionist staff login (`name`, 10-digit `phone`, `password`) |
+| `PATCH` | `/clinics/me/staff/:userId` | `DOCTOR`, `RECEPTIONIST` | Update a counter staff login's name, phone, or reset password |
+| `DELETE` | `/clinics/me/staff/:userId` | `DOCTOR`, `RECEPTIONIST` | Remove a counter staff login (cannot remove your own active account) |
 | `GET` | `/doctors/filters?city=...` | Public | Returns distinct sorted `{ localities, specialties }` from verified active clinics |
 | `GET` | `/doctors` | Public | Search verified active doctors by `city`, `locality`, `specialty`, `q` |
 
