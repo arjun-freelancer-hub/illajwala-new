@@ -3,15 +3,6 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import * as fs from 'fs';
 import * as path from 'path';
 
-interface CloudflareImagesUploadResponse {
-  success: boolean;
-  errors?: Array<{ code: number; message: string }>;
-  result?: {
-    id: string;
-    variants?: string[];
-  };
-}
-
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
@@ -19,18 +10,6 @@ export class StorageService {
   private readonly r2Bucket = (process.env.R2_BUCKET || '').trim();
   private readonly r2Endpoint: string;
   private readonly r2PublicBaseUrl = (process.env.R2_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
-
-  private readonly cfAccountId = (
-    process.env.CLOUDFLARE_ACCOUNT_ID ||
-    process.env.R2_ACCOUNT_ID ||
-    ''
-  ).trim();
-  private readonly cfImagesToken = (process.env.CLOUDFLARE_IMAGES_API_TOKEN || '').trim();
-  private readonly cfImagesDeliveryUrl = (process.env.CLOUDFLARE_IMAGES_DELIVERY_URL || '')
-    .trim()
-    .replace(/\/+$/, '');
-  private readonly cfImagesVariant = (process.env.CLOUDFLARE_IMAGES_VARIANT || 'public').trim();
-
   private readonly uploadRoot = path.resolve(process.cwd(), 'uploads');
 
   constructor() {
@@ -57,14 +36,10 @@ export class StorageService {
       fs.mkdirSync(this.uploadRoot, { recursive: true });
       this.logger.log(`StorageService initialized with local fallback at ${this.uploadRoot}`);
     }
-
-    if (this.cfAccountId && this.cfImagesToken) {
-      this.logger.log('StorageService enabled Cloudflare Images for image uploads');
-    }
   }
 
   /**
-   * Upload a binary object (PDF receipts, general files, or fallback images)
+   * Upload a binary object (prescription photos, PDF receipts, general files)
    * to Cloudflare R2, falling back to local ./uploads when R2 is not configured.
    */
   async uploadBuffer(key: string, buffer: Buffer, contentType: string): Promise<string> {
@@ -91,53 +66,5 @@ export class StorageService {
 
     const publicApi = (process.env.PUBLIC_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
     return `${publicApi}/uploads/${normalizedKey}`;
-  }
-
-  /**
-   * Upload an image (e.g., prescription photo) to Cloudflare Images when configured.
-   * Falls back to uploadBuffer() (Cloudflare R2 -> local ./uploads).
-   */
-  async uploadImage(
-    key: string,
-    buffer: Buffer,
-    contentType: string,
-    filename?: string,
-  ): Promise<string> {
-    if (this.cfAccountId && this.cfImagesToken) {
-      const normalizedKey = key.replace(/^\/+/, '');
-      const uploadName = filename || path.basename(normalizedKey);
-      const form = new FormData();
-      const blob = new Blob([new Uint8Array(buffer)], { type: contentType });
-      form.append('file', blob, uploadName);
-      form.append('id', normalizedKey);
-
-      const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${this.cfAccountId}/images/v1`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${this.cfImagesToken}`,
-          },
-          body: form,
-        },
-      );
-
-      const data = (await response.json()) as CloudflareImagesUploadResponse;
-      if (!response.ok || !data.success || !data.result) {
-        const errMsg =
-          data.errors?.map((e) => e.message).join('; ') || `HTTP ${response.status}`;
-        throw new Error(`Cloudflare Images upload failed: ${errMsg}`);
-      }
-
-      if (this.cfImagesDeliveryUrl) {
-        return `${this.cfImagesDeliveryUrl}/${data.result.id}/${this.cfImagesVariant}`;
-      }
-      if (data.result.variants && data.result.variants.length > 0) {
-        return data.result.variants[0];
-      }
-      throw new Error('Cloudflare Images upload succeeded but returned no delivery URL');
-    }
-
-    return this.uploadBuffer(key, buffer, contentType);
   }
 }

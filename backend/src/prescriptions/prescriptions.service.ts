@@ -58,11 +58,10 @@ export class PrescriptionsService {
     const rawExt = (file.originalname.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
     const ext = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(rawExt) ? rawExt : 'jpg';
     const key = `prescriptions/${appt.clinicId}/${appt.id}_${Date.now()}.${ext}`;
-    const imageUrl = await this.storage.uploadImage(
+    const imageUrl = await this.storage.uploadBuffer(
       key,
       file.buffer,
       file.mimetype || 'image/jpeg',
-      file.originalname,
     );
 
     const prescription = await this.prisma.prescription.upsert({
