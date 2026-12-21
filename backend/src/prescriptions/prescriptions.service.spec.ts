@@ -7,7 +7,7 @@ describe('PrescriptionsService', () => {
       appointment: { findUnique: jest.fn() },
       prescription: { upsert: jest.fn() },
     };
-    const storage: any = { uploadBuffer: jest.fn() };
+    const storage: any = { uploadImage: jest.fn(), uploadBuffer: jest.fn() };
     const whatsapp: any = { dispatchTemplateAsync: jest.fn() };
     return {
       prisma,
@@ -54,11 +54,11 @@ describe('PrescriptionsService', () => {
       clinic: { name: 'City Care Clinic' },
       invoice: null,
     });
-    storage.uploadBuffer.mockResolvedValue('http://localhost:4000/uploads/rx.png');
+    storage.uploadImage.mockResolvedValue('https://imagedelivery.net/hash/rx-1/public');
     prisma.prescription.upsert.mockResolvedValue({
       id: 'rx-1',
       appointmentId: 'appt-1',
-      imageUrl: 'http://localhost:4000/uploads/rx.png',
+      imageUrl: 'https://imagedelivery.net/hash/rx-1/public',
     });
 
     const res = await service.uploadRxPhoto(
@@ -69,7 +69,7 @@ describe('PrescriptionsService', () => {
     );
 
     expect(res.id).toBe('rx-1');
-    expect(storage.uploadBuffer).toHaveBeenCalled();
+    expect(storage.uploadImage).toHaveBeenCalled();
     expect(whatsapp.dispatchTemplateAsync).toHaveBeenCalled();
   });
 });
