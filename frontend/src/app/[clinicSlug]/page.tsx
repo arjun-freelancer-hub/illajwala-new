@@ -175,13 +175,6 @@ export default function ClinicLandingPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <a
-              href={getMainSiteUrl('/my-visits')}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95"
-              style={{ backgroundColor: primary }}
-            >
-              My Visits
-            </a>
             {clinic && branding.showQrStandee && (
               <button
                 type="button"
@@ -192,6 +185,14 @@ export default function ClinicLandingPage() {
                 <span className="hidden sm:inline">QR Standee</span>
               </button>
             )}
+            <Link
+              href="/clinic"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95"
+              style={{ backgroundColor: primary }}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>Counter Login</span>
+            </Link>
           </div>
         </div>
       </header>

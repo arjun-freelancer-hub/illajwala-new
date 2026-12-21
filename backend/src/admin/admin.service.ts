@@ -1,14 +1,21 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import {
   UpdateClinicBrandingDto,
   UpdateClinicDomainDto,
+  UpdateClinicProfileDto,
   assertValidSlug,
   mergeClinicBranding,
   normalizeCustomDomain,
 } from '../common/clinic-config';
 import { Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import {
   CreateClinicOnboardingDto,
@@ -20,6 +27,7 @@ import {
 export class AdminService {
   constructor(
     private prisma: PrismaService,
+    private storage: StorageService,
     private whatsapp: WhatsAppService,
   ) {}
 
@@ -230,6 +238,53 @@ export class AdminService {
       ...updated,
       branding: nextBranding,
     };
+  }
+
+  async updateClinicProfile(id: string, dto: UpdateClinicProfileDto) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id }, select: { id: true } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const updated = await this.prisma.clinic.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && dto.name.trim() ? { name: dto.name.trim() } : {}),
+        ...(dto.address !== undefined && dto.address.trim() ? { address: dto.address.trim() } : {}),
+        ...(dto.locality !== undefined && dto.locality.trim()
+          ? { locality: dto.locality.trim() }
+          : {}),
+        ...(dto.city !== undefined && dto.city.trim() ? { city: dto.city.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
+        ...(dto.timings !== undefined && dto.timings.trim()
+          ? { timings: dto.timings.trim() }
+          : {}),
+      },
+    });
+
+    return {
+      ...updated,
+      branding: mergeClinicBranding(updated.branding, {}),
+    };
+  }
+
+  async uploadClinicAsset(id: string, file: Express.Multer.File, kind = 'logo') {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id }, select: { id: true } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+    if (!file) throw new BadRequestException('Image file is required');
+
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+    if (file.mimetype && !allowedMimeTypes.has(file.mimetype.toLowerCase())) {
+      throw new BadRequestException('Only JPG, PNG, or WebP images are allowed');
+    }
+
+    const safeKind = ['logo', 'banner', 'bill-bg'].includes(kind) ? kind : 'asset';
+    const rawExt = (file.originalname.split('.').pop() || 'png')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    const ext = ['jpg', 'jpeg', 'png', 'webp'].includes(rawExt) ? rawExt : 'png';
+    const key = `clinics/${id}/${safeKind}_${Date.now()}.${ext}`;
+
+    const url = await this.storage.uploadBuffer(key, file.buffer, file.mimetype || 'image/png');
+    return { url, kind: safeKind };
   }
 
   async updateDoctor(clinicId: string, doctorId: string, dto: UpdateDoctorAdminDto) {

@@ -41,6 +41,9 @@ interface AdminClinic {
   branding?: Partial<ClinicBranding> | null;
   locality: string;
   city: string;
+  address?: string;
+  phone?: string | null;
+  timings?: string;
   isVerified: boolean;
   isActive: boolean;
   whatsappUsed: number;
@@ -654,6 +657,27 @@ export default function SuperAdminConsolePage() {
                   body: JSON.stringify(payload),
                 });
                 await loadAll(auth.accessToken);
+              }}
+              onSaveProfile={async (payload) => {
+                await apiFetch(API_ENDPOINTS.ADMIN.CLINIC_PROFILE(editingClinic.id), {
+                  method: 'PATCH',
+                  token: auth.accessToken,
+                  body: JSON.stringify(payload),
+                });
+                await loadAll(auth.accessToken);
+              }}
+              onUploadAsset={async (kind, file) => {
+                const form = new FormData();
+                form.append('file', file);
+                const res = await apiFetch<{ url: string }>(
+                  API_ENDPOINTS.ADMIN.UPLOAD_CLINIC_ASSET(editingClinic.id, kind),
+                  {
+                    method: 'POST',
+                    token: auth.accessToken,
+                    body: form,
+                  },
+                );
+                return res.url;
               }}
             />
           </div>

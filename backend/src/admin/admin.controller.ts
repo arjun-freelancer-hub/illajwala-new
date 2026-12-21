@@ -1,8 +1,21 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '../generated/prisma/client';
 import {
   UpdateClinicBrandingDto,
   UpdateClinicDomainDto,
+  UpdateClinicProfileDto,
 } from '../common/clinic-config';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -53,6 +66,25 @@ export class AdminController {
   @Patch('clinics/:id/branding')
   updateClinicBranding(@Param('id') id: string, @Body() dto: UpdateClinicBrandingDto) {
     return this.adminService.updateClinicBranding(id, dto);
+  }
+
+  @Patch('clinics/:id/profile')
+  updateClinicProfile(@Param('id') id: string, @Body() dto: UpdateClinicProfileDto) {
+    return this.adminService.updateClinicProfile(id, dto);
+  }
+
+  @Post('clinics/:id/upload-asset')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  uploadClinicAsset(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Query('kind') kind?: string,
+  ) {
+    return this.adminService.uploadClinicAsset(id, file, kind);
   }
 
   @Patch('clinics/:clinicId/doctors/:doctorId')

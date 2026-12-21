@@ -65,6 +65,9 @@ export const API_ENDPOINTS = {
       `/admin/clinics/${encodeURIComponent(id)}/toggle-active`,
     CLINIC_DOMAIN: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/domain`,
     CLINIC_BRANDING: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/branding`,
+    CLINIC_PROFILE: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/profile`,
+    UPLOAD_CLINIC_ASSET: (id: string, kind: 'logo' | 'banner' | 'bill-bg') =>
+      `/admin/clinics/${encodeURIComponent(id)}/upload-asset?kind=${encodeURIComponent(kind)}`,
     UPDATE_DOCTOR: (clinicId: string, doctorId: string) =>
       `/admin/clinics/${encodeURIComponent(clinicId)}/doctors/${encodeURIComponent(doctorId)}`,
     UPDATE_STAFF: (clinicId: string, userId: string) =>
