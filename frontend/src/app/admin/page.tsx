@@ -13,6 +13,7 @@ import {
   Building2,
   ExternalLink,
   Globe,
+  Loader2,
   LogOut,
   MessageSquare,
   Plus,
@@ -70,21 +71,22 @@ export default function SuperAdminConsolePage() {
 
   // Onboarding form
   const [showForm, setShowForm] = useState(false);
+  const [creatingClinic, setCreatingClinic] = useState(false);
   const [editingClinic, setEditingClinic] = useState<AdminClinic | null>(null);
   const [clinicName, setClinicName] = useState('');
   const [slug, setSlug] = useState('');
-  const [locality, setLocality] = useState('Boring Road');
+  const [locality, setLocality] = useState('');
   const [address, setAddress] = useState('');
   const [doctorName, setDoctorName] = useState('');
   const [doctorPhone, setDoctorPhone] = useState('');
-  const [doctorPassword, setDoctorPassword] = useState('Doctor@123');
-  const [specialty, setSpecialty] = useState('General Physician');
-  const [qualification, setQualification] = useState('MBBS, MD');
-  const [registrationNo, setRegistrationNo] = useState('BMC-');
-  const [consultationFee, setConsultationFee] = useState('500');
+  const [doctorPassword, setDoctorPassword] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [qualification, setQualification] = useState('');
+  const [registrationNo, setRegistrationNo] = useState('');
+  const [consultationFee, setConsultationFee] = useState('');
   const [receptionistName, setReceptionistName] = useState('');
   const [receptionistPhone, setReceptionistPhone] = useState('');
-  const [receptionistPassword, setReceptionistPassword] = useState('Staff@123');
+  const [receptionistPassword, setReceptionistPassword] = useState('');
 
   function flash(msg: string) {
     setToast(msg);
@@ -123,7 +125,8 @@ export default function SuperAdminConsolePage() {
 
   async function handleOnboard(e: React.FormEvent) {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth || creatingClinic) return;
+    setCreatingClinic(true);
     try {
       await apiFetch(API_ENDPOINTS.ADMIN.CLINICS, {
         method: 'POST',
@@ -149,15 +152,24 @@ export default function SuperAdminConsolePage() {
       setShowForm(false);
       setClinicName('');
       setSlug('');
+      setLocality('');
       setAddress('');
       setDoctorName('');
       setDoctorPhone('');
+      setDoctorPassword('');
+      setSpecialty('');
+      setQualification('');
+      setRegistrationNo('');
+      setConsultationFee('');
       setReceptionistName('');
       setReceptionistPhone('');
+      setReceptionistPassword('');
       await loadAll(auth.accessToken);
       flash('New Patna clinic onboarded!');
     } catch (err: any) {
       flash(err?.message || 'Onboarding failed');
+    } finally {
+      setCreatingClinic(false);
     }
   }
 
@@ -335,14 +347,14 @@ export default function SuperAdminConsolePage() {
 
               <input
                 required
-                placeholder="Specialty"
+                placeholder="Specialty (e.g. General Physician)"
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
                 required
-                placeholder="Qualification (MBBS, MD)"
+                placeholder="Qualification (e.g. MBBS, MD)"
                 value={qualification}
                 onChange={(e) => setQualification(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -350,7 +362,7 @@ export default function SuperAdminConsolePage() {
               <div className="flex gap-2">
                 <input
                   required
-                  placeholder="Reg No"
+                  placeholder="Reg No (e.g. BMC-12345)"
                   value={registrationNo}
                   onChange={(e) => setRegistrationNo(e.target.value)}
                   className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -358,10 +370,11 @@ export default function SuperAdminConsolePage() {
                 <input
                   required
                   type="number"
-                  placeholder="Fee"
+                  min={0}
+                  placeholder="Fee (e.g. 500)"
                   value={consultationFee}
                   onChange={(e) => setConsultationFee(e.target.value)}
-                  className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
 
@@ -391,9 +404,11 @@ export default function SuperAdminConsolePage() {
 
             <button
               type="submit"
-              className="mt-4 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+              disabled={creatingClinic}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Clinic & Credentials
+              {creatingClinic && <Loader2 className="h-4 w-4 animate-spin" />}
+              {creatingClinic ? 'Creating Clinic & Credentials...' : 'Create Clinic & Credentials'}
             </button>
           </form>
         )}
