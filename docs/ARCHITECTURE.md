@@ -2,61 +2,74 @@
 
 ## 1. High-Level Overview
 
-Illajwala operates as a single multi-tenant engine serving three views:
+Illajwala runs as a **single multi-tenant platform** serving three isolated web experiences via host-based routing in Next.js 16 (`frontend/src/proxy.ts`):
 
 ```text
-+-----------------------+      REST + Socket.io      +------------------------+
-|   Next.js App Router  | <------------------------> |     NestJS Backend     |
-|                       |                            |                        |
-| - /[clinicSlug]       |                            | - Auth & Tenant Guard  |
-| - /track/[tokenId]    |                            | - Queue & Token Engine |
-| - /clinic/*           |                            | - Billing (PDFKit)     |
-| - /admin/*            |                            | - Hybrid Rx Upload     |
-| - /my-visits          |                            | - AI Triage            |
-| - /doctors            |                            | - Socket.io Gateway    |
-+-----------------------+                            +-----------+------------+
-                                                                 |
-                      +--------------------+---------------------+--------------------+
-                      |                    |                                          |
-                      v                    v                                          v
-            +-------------------+  +-------------------+                    +-------------------+
-            | PostgreSQL 14+    |  | Object Storage    |                    | Meta WhatsApp API |
-            | (Prisma 7 ORM)    |  | (R2 / S3 / Local) |                    | (Async + Logs)    |
-            +-------------------+  +-------------------+                    +-------------------+
+  illajwala.com            admin.illajwala.com          <slug>.illajwala.com (or customDomain)
+  (Patients)               (Super Admin)                (Clinic Site, /book QR, /clinic POS)
+        │                          │                                     │
+        └──────────────────────────┴─────────────────────────────────────┘
+                                   │  REST (API_ENDPOINTS) + Socket.io
+                                   ▼
+                     NestJS 11 Backend (api.illajwala.com)
+             ┌─────────────────────┼─────────────────────┐
+             ▼                     ▼                     ▼
+     Neon PostgreSQL       Cloudflare R2          Meta WhatsApp API
+     (Prisma 7 ORM)     (assets.illajwala.com)    (Async + Logs)
 ```
 
 ---
 
-## 2. Core Architectural Rules
+## 2. Host-Based Multi-Tenant Routing (`frontend/src/proxy.ts`)
 
-### A. Strict Multi-Tenant Isolation
-- Every tenant-scoped model (`Doctor`, `Appointment`, `Invoice`, `WhatsAppLog`, and staff `User`) carries `clinicId`.
-- In all `/clinic` staff endpoints (`DOCTOR` and `RECEPTIONIST`), `clinicId` is read strictly from the verified JWT payload (`req.user.clinicId`), **never** from the request body or query parameters.
-- `SUPER_ADMIN` endpoints under `/admin/*` are protected by `@Roles(Role.SUPER_ADMIN)` and operate across clinics for onboarding, verification, and quota monitoring.
-
-### B. Idempotent Token Generation
-Two patients scanning a clinic QR standee simultaneously must never receive the same daily token number.
-1. `Appointment` enforces `@@unique([doctorId, appointmentDate, tokenNumber])` at the PostgreSQL level.
-2. `AppointmentsService.bookToken` executes inside `prisma.$transaction`, querying the maximum `tokenNumber` for `(doctorId, appointmentDate)` and inserting `max + 1`.
-3. If a concurrent transaction causes a Prisma `P2002` unique constraint conflict, the service retries up to 3 times automatically.
-
-### C. Graceful WhatsApp Degradation
-Booking and queue advancement **must never block or fail** if Meta's WhatsApp Cloud API is slow, rate-limited, or unconfigured:
-1. PostgreSQL writes commit first and the HTTP response returns immediately.
-2. `WhatsAppService.dispatchAsync` runs out-of-band (`setImmediate`) inside a `try/catch`.
-3. Every attempt is recorded in `WhatsAppLog` with status `SENT`, `MOCK_SENT` (when `WHATSAPP_TOKEN` is absent in local dev/demo), or `FAILED` (with `errorMessage` and `retryCount`).
-4. Super Admins can inspect failed logs and trigger retries from `/admin`.
-
-### D. Zero-Login Booking & Patient Health Locker
-- **Booking & Live Tracking**: Patients only provide `Name` + `10-digit Phone` (optional `Age`). The generated `Appointment.id` powers `/track/[tokenId]` with no login wall.
-- **Historical Locker (`/my-visits`)**: Protected by OTP login (`POST /auth/patient/request-otp` + `verify-otp`). In development/demo without live SMS/WhatsApp OTP templates, the OTP is logged and returned in a `devOtp` field when `NODE_ENV !== 'production'` so demos run smoothly.
-
-### E. File Storage Separation (R2 / S3 / Local)
-- Prescriptions (`Prescription.imageUrl`) and PDF receipts (`Invoice.pdfUrl`) are never stored as blobs in PostgreSQL.
-- `StorageService` uploads files to Cloudflare R2 / AWS S3 if `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` are configured; otherwise it writes safely to `backend/uploads/` and serves them via `/uploads/...`.
+1. **`illajwala.com` / `www.illajwala.com`**
+   - Patient-only portal: `/`, `/doctors`, `/my-visits`, `/track/[tokenId]`.
+   - `/admin/*` redirects to `https://admin.illajwala.com`.
+2. **`admin.illajwala.com`**
+   - Rewrites `/` → `/admin` and `/login` → `/admin/login`.
+   - Patient routes (`/doctors`, `/my-visits`, `/track/*`) redirect back to `https://illajwala.com`.
+3. **`<slug>.illajwala.com` or verified `customDomain`**
+   - `/` → rewrites to `/[clinicSlug]` (custom branded landing page using `Clinic.branding`).
+   - `/book` → rewrites to `/[clinicSlug]/book` (dedicated patient-only QR booking page; no staff UI).
+   - `/clinic`, `/clinic/login`, `/clinic/settings` → Clinic Counter POS & settings.
+   - `/track/[tokenId]` → Live WebSocket token tracker.
+   - Custom domains are resolved via `GET /api/clinics/by-domain?host=...`.
+4. **Context-Aware Header (`Navbar.tsx`)**
+   - Main site: `Find Doctors` & `My Visits`.
+   - Admin: `Super Admin` badge + `Main Site ↗`.
+   - Clinic Counter: `Clinic Counter` badge + `Clinic Page ↗`.
 
 ---
 
-## 3. Clinic-First B2B2C Rollout Strategy
-1. **Phase 1 (Weeks 1–3, Sprints 1–3)**: Onboard individual clinics via `/admin`, hand them their branded link (`/[clinicSlug]`) and printable QR standee, and run live queue + WhatsApp + 1-click PDF billing + camera Rx capture.
-2. **Phase 2 (Week 4, Sprint 4)**: Activate `/doctors` directory (showing only `isVerified && isActive` clinics) + `/my-visits` patient health locker + `/ai-triage` Hindi/Hinglish symptom matcher.
+## 3. Core Architectural Rules
+
+### A. Strict Multi-Tenant Isolation
+- Every tenant-scoped model (`Doctor`, `Appointment`, `Invoice`, `WhatsAppLog`, and staff `User`) carries `clinicId`.
+- All `/clinic` staff endpoints derive `clinicId` strictly from the verified JWT payload (`req.user.clinicId`), **never** from the request body or query parameters.
+- `SUPER_ADMIN` endpoints under `/admin/*` are protected by `@Roles(Role.SUPER_ADMIN)`.
+
+### B. Atomic Token Generation & Flexible Queue Reordering
+1. `Appointment` enforces `@@unique([doctorId, appointmentDate, tokenNumber])` inside PostgreSQL.
+2. Token creation runs in a `Serializable` transaction retrying `P2002` / `P2034` conflicts up to 3 times.
+3. Each appointment also stores `queueOrder`, `feePaid`, and `paidAmount`:
+   - Receptionists mark consultation / minimum registration fees paid (`PATCH /api/appointments/:id/payment`), turning queue cards **green**.
+   - Receptionists reorder waiting patients (`POST /api/appointments/reorder`).
+   - `getQueueBoard`, `callNext`, and `getPublicTracker` all sort by `[{ queueOrder: 'asc' }, { tokenNumber: 'asc' }]` so `Call Next` and patient "tokens ahead" counts always match the live order.
+
+### C. Branded Landing Pages & Custom A5 PDF Billing
+- `Clinic.branding` (`Json`) stores: `primaryColor`, `accentColor`, `backgroundColor`, `layoutStyle` (`classic` | `modern` | `minimal`), `heroTitle`, `heroSubtitle`, `aboutText`, `announcement`, `logoUrl`, `bannerUrl`, `billBackgroundUrl`, and visibility toggles.
+- `BillingService` generates **A5 PDF receipts** with PDFKit, automatically overlaying all receipt fields on top of the clinic's `billBackgroundUrl` (with a translucent white panel for readability), plus clinic logo, full address, metadata grid, itemized table, and total bar.
+- Assets (Rx photos, PDFs, logos, banners, bill backgrounds) are stored in **Cloudflare R2** (`R2_*` env vars, served via `https://assets.illajwala.com`), falling back to local `./uploads` in dev.
+
+### D. Graceful WhatsApp Degradation
+- PostgreSQL writes commit first; `WhatsAppService.dispatchTemplateAsync` runs out-of-band inside `try/catch`.
+- Every dispatch logs to `WhatsAppLog` (`SENT`, `MOCK_SENT`, or `FAILED`) with admin retry support.
+
+### E. Dynamic Doctor Directory Filters
+- `GET /api/doctors/filters?city=...` returns distinct, sorted `localities` and `specialties` directly from verified, active clinics in Neon—no hardcoded filter lists.
+
+### F. Mobile-First & iPhone Safari Readiness
+- Global `viewportFit: 'cover'`, `min-h-dvh`, `env(safe-area-inset-*)` header/footer padding.
+- `16px` minimum input font size on `≤ 640px` to prevent iOS Safari auto-zoom.
+- All modals use scrollable overlays (`overflow-y-auto`) so buttons stay accessible above the mobile keyboard.
+- Global `cursor: pointer` on enabled interactive elements and `:focus-visible` outlines for accessibility.

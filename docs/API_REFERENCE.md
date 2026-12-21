@@ -1,6 +1,8 @@
 # Illajwala API & WebSocket Reference
 
-Base URL (Local): `http://localhost:4000/api`
+Production Base URL: `https://api.illajwala.com/api`  
+Local Base URL: `http://localhost:4000/api`  
+Frontend route constants: `frontend/src/lib/endpoints.ts` (`API_ENDPOINTS`)
 
 ---
 
@@ -19,21 +21,32 @@ Base URL (Local): `http://localhost:4000/api`
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/admin/stats` | Platform counts (clinics, verified clinics, today's tokens, WhatsApp usage) |
-| `GET` | `/admin/clinics` | List all clinics with doctor counts and WhatsApp quota usage |
-| `POST` | `/admin/clinics` | Onboard clinic + slug + initial Doctor & Receptionist credentials |
+| `GET` | `/admin/stats` | Platform counts (clinics, verified active, today's tokens, WhatsApp usage) |
+| `GET` | `/admin/clinics` | List all clinics with doctors, staff, branding, domain & usage stats |
+| `POST` | `/admin/clinics` | Onboard clinic + subdomain slug + initial Doctor & Receptionist credentials |
 | `PATCH` | `/admin/clinics/:id/verify` | Toggle `isVerified` |
-| `PATCH` | `/admin/clinics/:id/toggle-active` | Toggle `isActive` |
+| `PATCH` | `/admin/clinics/:id/toggle-active` | Toggle `isActive` (inactive clinics block staff/doctor logins) |
+| `PATCH` | `/admin/clinics/:id/domain` | Update `slug`, `customDomain`, and `customDomainVerified` |
+| `PATCH` | `/admin/clinics/:id/branding` | Update clinic landing page & bill branding JSON |
+| `PATCH` | `/admin/clinics/:clinicId/doctors/:doctorId` | Update doctor details, login phone, or reset password |
+| `PATCH` | `/admin/clinics/:clinicId/staff/:userId` | Update receptionist/staff name, login phone, or reset password |
 | `GET` | `/admin/whatsapp-logs` | Recent WhatsApp delivery logs across clinics |
 | `POST` | `/admin/whatsapp-logs/:id/retry` | Retry a failed WhatsApp message |
 
 ---
 
-## 3. Public Clinic & Directory (`/api/clinics`, `/api/doctors`)
+## 3. Public Clinic, Settings & Directory (`/api/clinics`, `/api/doctors`)
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/clinics/:slug` | Public | Fetch clinic profile, doctors, timings, consultation fees, and today's live token count |
+| `GET` | `/clinics/by-domain?host=...` | Public | Resolve a custom domain to `{ id, name, slug, customDomainVerified }` |
+| `GET` | `/clinics/:slug` | Public | Fetch clinic profile, branding, doctors, fees & today's live token count |
+| `GET` | `/clinics/me/settings` | `DOCTOR`, `RECEPTIONIST` | Fetch own clinic's domain, address & branding settings |
+| `PATCH` | `/clinics/me/domain` | `DOCTOR`, `RECEPTIONIST` | Update own clinic's `customDomain` (resets verification until admin confirms DNS) |
+| `PATCH` | `/clinics/me/branding` | `DOCTOR`, `RECEPTIONIST` | Update own clinic's theme colors, layout, copy, logo, banner & bill background |
+| `PATCH` | `/clinics/me/profile` | `DOCTOR`, `RECEPTIONIST` | Update own clinic's name, address, locality, city, phone & timings |
+| `POST` | `/clinics/me/upload-asset?kind=logo\|banner\|bill-bg` | `DOCTOR`, `RECEPTIONIST` | Upload JPG/PNG/WebP image to Cloudflare R2; returns `{ url, kind }` |
+| `GET` | `/doctors/filters?city=...` | Public | Returns distinct sorted `{ localities, specialties }` from verified active clinics |
 | `GET` | `/doctors` | Public | Search verified active doctors by `city`, `locality`, `specialty`, `q` |
 
 ---
@@ -43,12 +56,14 @@ Base URL (Local): `http://localhost:4000/api`
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/appointments/book` | Public | No-login booking (`clinicId`, `doctorId`, `patientName`, `patientPhone`, `patientAge?`, `appointmentDate?`) |
-| `GET` | `/appointments/track/:id` | Public | Live token status, current serving token, tokens ahead, delay, Rx & Invoice URLs |
+| `GET` | `/appointments/track/:id` | Public | Live token status, current serving token, tokens ahead (respects `queueOrder`), delay, Rx & Invoice URLs |
 | `POST` | `/appointments/walk-in` | `DOCTOR`, `RECEPTIONIST` | Quick counter walk-in using JWT `clinicId` |
-| `GET` | `/appointments/queue` | `DOCTOR`, `RECEPTIONIST` | Waiting, In Consultation, Completed lists for a doctor & date |
-| `POST` | `/appointments/call-next` | `DOCTOR`, `RECEPTIONIST` | Completes current token, activates next token, fires 3-away WhatsApp alert, emits Socket.io event |
-| `POST` | `/appointments/delay` | `DOCTOR`, `RECEPTIONIST` | Sets/adds `delayMinutes` (+15 mins) and broadcasts update |
+| `GET` | `/appointments/queue` | `DOCTOR`, `RECEPTIONIST` | Waiting, In Consultation, Completed & No-Show lists (sorted by `queueOrder`, `tokenNumber`) + `clinic.branding` |
+| `POST` | `/appointments/call-next` | `DOCTOR`, `RECEPTIONIST` | Completes current token, activates next token in rearranged order, fires WhatsApp alert & Socket.io update |
+| `POST` | `/appointments/delay` | `DOCTOR`, `RECEPTIONIST` | Adds/clears `delayMinutes` and broadcasts update |
 | `PATCH` | `/appointments/:id/status` | `DOCTOR`, `RECEPTIONIST` | Update status (`CHECKED_IN`, `NO_SHOW`, `CANCELLED`, `COMPLETED`) |
+| `PATCH` | `/appointments/:id/payment` | `DOCTOR`, `RECEPTIONIST` | Mark consultation / registration fee paid (`{ feePaid, paidAmount? }`); auto checks in `BOOKED` patients |
+| `POST` | `/appointments/reorder` | `DOCTOR`, `RECEPTIONIST` | Persist custom waiting queue order (`{ doctorId?, appointmentDate?, orderedIds }`) |
 
 ---
 
@@ -56,9 +71,9 @@ Base URL (Local): `http://localhost:4000/api`
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/billing` | `DOCTOR`, `RECEPTIONIST` | Creates `Invoice` + generates PDF receipt (`pdfUrl`) |
+| `POST` | `/billing` | `DOCTOR`, `RECEPTIONIST` | Creates `Invoice` + generates branded A5 PDF receipt (with logo, address & optional bill background) uploaded to R2 |
 | `GET` | `/billing/:appointmentId` | `DOCTOR`, `RECEPTIONIST`, `PATIENT` | Fetches invoice JSON |
-| `POST` | `/prescriptions/upload` | `DOCTOR`, `RECEPTIONIST` | Multipart photo upload + optional digital fields -> triggers `visit_summary` WhatsApp |
+| `POST` | `/prescriptions/upload` | `DOCTOR`, `RECEPTIONIST` | Multipart Rx photo upload to R2 -> triggers `visit_summary` WhatsApp |
 | `POST` | `/prescriptions/digital` | `DOCTOR`, `RECEPTIONIST` | Save structured digital Rx (`diagnosis`, `medicines`, `notes`, `followUpDate`) -> triggers `visit_summary` WhatsApp |
 
 ---
@@ -68,18 +83,18 @@ Base URL (Local): `http://localhost:4000/api`
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/patient/my-visits` | `PATIENT` | Returns all visits, invoices, and prescriptions matching the patient's verified phone |
-| `POST` | `/ai-triage` | Public | Maps Hindi/Hinglish/English symptoms to matching Patna directory specialty |
+| `POST` | `/ai-triage` | Public | Maps Hindi/Hinglish/English symptoms to matching specialty |
 
 ---
 
 ## 7. WebSocket Events (Socket.io)
 
-- **Client -> Server**: `joinQueueRoom` with payload `"<doctorId>_<YYYY-MM-DD>"`
-- **Server -> Client**: `queueUpdated` with payload:
+- **Client → Server**: `joinQueueRoom` with `"<doctorId>_<YYYY-MM-DD>"`
+- **Server → Client**: `queueUpdated`
   ```json
   {
     "doctorId": "...",
-    "appointmentDate": "2026-12-01",
+    "appointmentDate": "2026-12-22",
     "currentToken": 4,
     "delayMinutes": 15,
     "totalWaiting": 7
