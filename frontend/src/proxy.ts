@@ -135,6 +135,13 @@ export async function proxy(req: NextRequest) {
       return NextResponse.next({ request: { headers: requestHeaders } });
     }
 
+    // Dedicated patient QR booking page: <slug>.illajwala.com/book -> /<slug>/book
+    if (pathname === '/book' || pathname === '/book/') {
+      const url = req.nextUrl.clone();
+      url.pathname = `/${clinicSlug}/book`;
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    }
+
     // Root of clinic subdomain -> clinic's custom landing & booking page
     if (pathname === '/') {
       const url = req.nextUrl.clone();

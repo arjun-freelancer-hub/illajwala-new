@@ -99,8 +99,8 @@ export default function ClinicLandingPage() {
 
   const selectedDoctor = clinic?.doctors.find((d) => d.id === selectedDoctorId) || clinic?.doctors[0];
   const bookingUrl = clinic
-    ? getClinicBaseUrl(clinic)
-    : `https://${slug}.illajwala.com`;
+    ? `${getClinicBaseUrl(clinic)}/book`
+    : `https://${slug}.illajwala.com/book`;
 
   async function handleBook(e: React.FormEvent) {
     e.preventDefault();
@@ -175,6 +175,13 @@ export default function ClinicLandingPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <a
+              href={getMainSiteUrl('/my-visits')}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95"
+              style={{ backgroundColor: primary }}
+            >
+              My Visits
+            </a>
             {clinic && branding.showQrStandee && (
               <button
                 type="button"
@@ -185,13 +192,6 @@ export default function ClinicLandingPage() {
                 <span className="hidden sm:inline">QR Standee</span>
               </button>
             )}
-            <Link
-              href="/clinic"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              <Lock className="h-3.5 w-3.5 text-slate-500" />
-              <span>Counter Login</span>
-            </Link>
           </div>
         </div>
       </header>
