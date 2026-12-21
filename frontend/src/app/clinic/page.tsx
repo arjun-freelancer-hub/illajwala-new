@@ -71,6 +71,12 @@ interface QueueBoardResponse {
     avgConsultMins: number;
     delayMinutes: number;
   };
+  clinicDoctors?: {
+    id: string;
+    name: string;
+    specialty: string;
+    consultationFee: number;
+  }[];
   waiting: QueueAppointment[];
   inConsultation: QueueAppointment[];
   completed: QueueAppointment[];
@@ -88,6 +94,7 @@ export default function ClinicWorkspacePage() {
   const router = useRouter();
   const [auth, setLocalAuth] = useState<StoredAuth | null>(null);
   const [board, setBoard] = useState<QueueBoardResponse | null>(null);
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -140,9 +147,13 @@ export default function ClinicWorkspacePage() {
     return () => URL.revokeObjectURL(url);
   }, [rxFile]);
 
-  async function loadQueue(token: string) {
+  async function loadQueue(token: string, doctorId?: string | null) {
     try {
-      const data = await apiFetch<QueueBoardResponse>(API_ENDPOINTS.APPOINTMENTS.QUEUE, { token });
+      const targetDoc = doctorId !== undefined ? doctorId : selectedDoctorId;
+      const url = targetDoc
+        ? `${API_ENDPOINTS.APPOINTMENTS.QUEUE}?doctorId=${encodeURIComponent(targetDoc)}`
+        : API_ENDPOINTS.APPOINTMENTS.QUEUE;
+      const data = await apiFetch<QueueBoardResponse>(url, { token });
       setBoard(data);
     } catch (err: any) {
       if (err?.message?.toLowerCase().includes('unauthorized')) {
@@ -477,6 +488,37 @@ export default function ClinicWorkspacePage() {
                   <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
                     {board.doctor.name} — Live Queue Board
                   </h1>
+                  {board.clinicDoctors && board.clinicDoctors.length > 1 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {board.clinicDoctors.map((doc) => {
+                        const active = doc.id === board.doctor.id;
+                        return (
+                          <button
+                            key={doc.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDoctorId(doc.id);
+                              if (auth) loadQueue(auth.accessToken, doc.id);
+                            }}
+                            className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                              active
+                                ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {doc.name}
+                            <span
+                              className={`ml-1.5 text-[10px] font-semibold ${
+                                active ? 'text-emerald-100' : 'text-slate-500'
+                              }`}
+                            >
+                              {doc.specialty}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

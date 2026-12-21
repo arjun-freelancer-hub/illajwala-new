@@ -81,6 +81,43 @@ export class CreateClinicOnboardingDto {
   receptionistPassword: string;
 }
 
+export class AddDoctorAdminDto {
+  @IsString()
+  @MinLength(2)
+  name: string;
+
+  @IsString()
+  @Matches(/^\d{10}$/, { message: 'Doctor phone must be 10 digits' })
+  phone: string;
+
+  @IsString()
+  @MinLength(6)
+  password: string;
+
+  @IsString()
+  specialty: string;
+
+  @IsString()
+  qualification: string;
+
+  @IsString()
+  registrationNo: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  consultationFee?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  avgConsultMins?: number;
+
+  @IsOptional()
+  @IsString()
+  timings?: string;
+}
+
 export class UpdateDoctorAdminDto {
   @IsOptional()
   @IsString()

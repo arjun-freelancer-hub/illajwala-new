@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
-import { Loader2, Save, Stethoscope, UserCog } from 'lucide-react';
+import { Loader2, Plus, Save, Stethoscope, UserCog, X } from 'lucide-react';
 
 export interface EditableDoctor {
   id: string;
@@ -304,8 +304,162 @@ function StaffCard({
 }
 
 export default function ClinicAccountsEditor({ clinicId, doctors, staff, token, onSaved }: Props) {
+  const [showAddDoctor, setShowAddDoctor] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newSpecialty, setNewSpecialty] = useState('');
+  const [newQualification, setNewQualification] = useState('');
+  const [newRegNo, setNewRegNo] = useState('');
+  const [newFee, setNewFee] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [addMsg, setAddMsg] = useState('');
+  const [addErr, setAddErr] = useState('');
+
+  async function handleAddDoctor(e: React.FormEvent) {
+    e.preventDefault();
+    setAddMsg('');
+    setAddErr('');
+    setAdding(true);
+    try {
+      await apiFetch(API_ENDPOINTS.ADMIN.ADD_DOCTOR(clinicId), {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          name: newName.trim(),
+          phone: newPhone.replace(/\D/g, '').slice(-10),
+          password: newPassword.trim(),
+          specialty: newSpecialty.trim(),
+          qualification: newQualification.trim(),
+          registrationNo: newRegNo.trim(),
+          consultationFee: Number(newFee) || 0,
+        }),
+      });
+      setNewName('');
+      setNewPhone('');
+      setNewPassword('');
+      setNewSpecialty('');
+      setNewQualification('');
+      setNewRegNo('');
+      setNewFee('');
+      setShowAddDoctor(false);
+      await onSaved();
+      setAddMsg('New doctor added to this hospital/clinic!');
+    } catch (e: any) {
+      setAddErr(e?.message || 'Failed to add doctor');
+    } finally {
+      setAdding(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-slate-600">
+          {doctors.length} {doctors.length === 1 ? 'Doctor' : 'Doctors'} • {staff.length} Staff
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setShowAddDoctor((v) => !v);
+            setAddErr('');
+            setAddMsg('');
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+        >
+          {showAddDoctor ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {showAddDoctor ? 'Cancel' : 'Add Another Doctor'}
+        </button>
+      </div>
+
+      {addMsg && (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {addMsg}
+        </p>
+      )}
+      {addErr && (
+        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+          {addErr}
+        </p>
+      )}
+
+      {showAddDoctor && (
+        <form
+          onSubmit={handleAddDoctor}
+          className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 shadow-xs"
+        >
+          <h3 className="text-sm font-extrabold text-emerald-900">
+            Add Doctor to This Hospital / Clinic
+          </h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input
+              required
+              placeholder="Doctor Name (e.g. Dr. Priya Sharma)"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              maxLength={10}
+              placeholder="10-digit Login Phone"
+              value={newPhone}
+              onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              type="password"
+              minLength={6}
+              placeholder="Login Password (min 6 chars)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              placeholder="Specialty (e.g. Pediatrician)"
+              value={newSpecialty}
+              onChange={(e) => setNewSpecialty(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              placeholder="Qualification (e.g. MBBS, MD)"
+              value={newQualification}
+              onChange={(e) => setNewQualification(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <div className="flex gap-2">
+              <input
+                required
+                placeholder="Reg No"
+                value={newRegNo}
+                onChange={(e) => setNewRegNo(e.target.value)}
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              />
+              <input
+                required
+                type="number"
+                min={0}
+                placeholder="Fee (₹)"
+                value={newFee}
+                onChange={(e) => setNewFee(e.target.value)}
+                className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={adding}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            {adding ? 'Adding Doctor...' : 'Save New Doctor'}
+          </button>
+        </form>
+      )}
+
       {doctors.map((d) => (
         <DoctorCard key={d.id} clinicId={clinicId} doctor={d} token={token} onSaved={onSaved} />
       ))}

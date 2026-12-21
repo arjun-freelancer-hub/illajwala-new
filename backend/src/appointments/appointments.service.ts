@@ -248,18 +248,25 @@ export class AppointmentsService {
     const doctor = await this.resolveDoctorForStaff(user, doctorId);
     const { dateObj, isoDate } = this.normalizeDate(dateStr);
 
-    const appointments = await this.prisma.appointment.findMany({
-      where: {
-        clinicId: doctor.clinicId,
-        doctorId: doctor.id,
-        appointmentDate: dateObj,
-      },
-      orderBy: [{ queueOrder: 'asc' }, { tokenNumber: 'asc' }],
-      include: {
-        invoice: true,
-        prescription: true,
-      },
-    });
+    const [appointments, clinicDoctors] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: {
+          clinicId: doctor.clinicId,
+          doctorId: doctor.id,
+          appointmentDate: dateObj,
+        },
+        orderBy: [{ queueOrder: 'asc' }, { tokenNumber: 'asc' }],
+        include: {
+          invoice: true,
+          prescription: true,
+        },
+      }),
+      this.prisma.doctor.findMany({
+        where: { clinicId: doctor.clinicId },
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
 
     const waiting = appointments.filter(
       (a) => a.status === AppointmentStatus.BOOKED || a.status === AppointmentStatus.CHECKED_IN,
@@ -296,6 +303,12 @@ export class AppointmentsService {
         avgConsultMins: doctor.avgConsultMins,
         delayMinutes: doctor.delayMinutes,
       },
+      clinicDoctors: clinicDoctors.map((d) => ({
+        id: d.id,
+        name: d.user.name,
+        specialty: d.specialty,
+        consultationFee: d.consultationFee,
+      })),
       waiting,
       inConsultation,
       completed,

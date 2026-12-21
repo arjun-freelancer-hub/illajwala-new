@@ -34,10 +34,12 @@ Illajwala runs as a **single multi-tenant platform** serving three isolated web 
    - `/clinic`, `/clinic/login`, `/clinic/settings` → Clinic Counter POS & settings.
    - `/track/[tokenId]` → Live WebSocket token tracker.
    - Custom domains are resolved via `GET /api/clinics/by-domain?host=...`.
-4. **Context-Aware Header (`Navbar.tsx`)**
-   - Main site: `Find Doctors` & `My Visits`.
-   - Admin: `Super Admin` badge + `Main Site ↗`.
-   - Clinic Counter: `Clinic Counter` badge + `Clinic Page ↗`.
+4. **Context-Aware Header & Footer (`Navbar.tsx`, `[clinicSlug]`)**
+   - Main site (`illajwala.com`): `Find Doctors` & `My Visits`.
+   - Admin (`admin.illajwala.com`): `Super Admin` badge + `Main Site ↗`.
+   - Clinic Root (`<slug>.illajwala.com`): `QR Standee` + `Counter Login` (header & footer).
+   - Patient QR Booking (`<slug>.illajwala.com/book`): `My Visits` only (header & footer; no staff UI).
+   - Clinic Counter (`<slug>.illajwala.com/clinic`): `Clinic Counter` badge + `Clinic Page ↗` + multi-doctor switcher when a hospital has 2+ doctors.
 
 ---
 

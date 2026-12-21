@@ -705,8 +705,14 @@ export default function SuperAdminConsolePage() {
 
             <ClinicAccountsEditor
               clinicId={accountsClinic.id}
-              doctors={accountsClinic.doctors}
-              staff={accountsClinic.staff}
+              doctors={
+                clinics.find((c) => c.id === accountsClinic.id)?.doctors ||
+                accountsClinic.doctors
+              }
+              staff={
+                clinics.find((c) => c.id === accountsClinic.id)?.staff ||
+                accountsClinic.staff
+              }
               token={auth.accessToken}
               onSaved={() => loadAll(auth.accessToken)}
             />

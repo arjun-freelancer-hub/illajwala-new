@@ -21,6 +21,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import {
+  AddDoctorAdminDto,
   CreateClinicOnboardingDto,
   UpdateDoctorAdminDto,
   UpdateStaffAdminDto,
@@ -85,6 +86,11 @@ export class AdminController {
     @Query('kind') kind?: string,
   ) {
     return this.adminService.uploadClinicAsset(id, file, kind);
+  }
+
+  @Post('clinics/:clinicId/doctors')
+  addDoctor(@Param('clinicId') clinicId: string, @Body() dto: AddDoctorAdminDto) {
+    return this.adminService.addDoctor(clinicId, dto);
   }
 
   @Patch('clinics/:clinicId/doctors/:doctorId')

@@ -68,6 +68,8 @@ export const API_ENDPOINTS = {
     CLINIC_PROFILE: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/profile`,
     UPLOAD_CLINIC_ASSET: (id: string, kind: 'logo' | 'banner' | 'bill-bg') =>
       `/admin/clinics/${encodeURIComponent(id)}/upload-asset?kind=${encodeURIComponent(kind)}`,
+    ADD_DOCTOR: (clinicId: string) =>
+      `/admin/clinics/${encodeURIComponent(clinicId)}/doctors`,
     UPDATE_DOCTOR: (clinicId: string, doctorId: string) =>
       `/admin/clinics/${encodeURIComponent(clinicId)}/doctors/${encodeURIComponent(doctorId)}`,
     UPDATE_STAFF: (clinicId: string, userId: string) =>

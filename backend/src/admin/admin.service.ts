@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import {
+  AddDoctorAdminDto,
   CreateClinicOnboardingDto,
   UpdateDoctorAdminDto,
   UpdateStaffAdminDto,
@@ -285,6 +286,49 @@ export class AdminService {
 
     const url = await this.storage.uploadBuffer(key, file.buffer, file.mimetype || 'image/png');
     return { url, kind: safeKind };
+  }
+
+  async addDoctor(clinicId: string, dto: AddDoctorAdminDto) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id: clinicId } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const existing = await this.prisma.user.findUnique({
+      where: { phone: dto.phone },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException(`Phone "${dto.phone}" is already registered`);
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    return this.prisma.$transaction(async (tx) => {
+      const doctorUser = await tx.user.create({
+        data: {
+          name: dto.name.trim(),
+          phone: dto.phone.trim(),
+          passwordHash,
+          role: Role.DOCTOR,
+          clinicId: clinic.id,
+        },
+      });
+
+      return tx.doctor.create({
+        data: {
+          userId: doctorUser.id,
+          clinicId: clinic.id,
+          specialty: dto.specialty.trim(),
+          qualification: dto.qualification.trim(),
+          registrationNo: dto.registrationNo.trim(),
+          consultationFee: dto.consultationFee ?? 500,
+          avgConsultMins: dto.avgConsultMins ?? 10,
+          timings: dto.timings?.trim() || clinic.timings,
+        },
+        include: {
+          user: { select: { id: true, name: true, phone: true } },
+        },
+      });
+    });
   }
 
   async updateDoctor(clinicId: string, doctorId: string, dto: UpdateDoctorAdminDto) {

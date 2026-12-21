@@ -28,6 +28,9 @@ Frontend route constants: `frontend/src/lib/endpoints.ts` (`API_ENDPOINTS`)
 | `PATCH` | `/admin/clinics/:id/toggle-active` | Toggle `isActive` (inactive clinics block staff/doctor logins) |
 | `PATCH` | `/admin/clinics/:id/domain` | Update `slug`, `customDomain`, and `customDomainVerified` |
 | `PATCH` | `/admin/clinics/:id/branding` | Update clinic landing page & bill branding JSON |
+| `PATCH` | `/admin/clinics/:id/profile` | Update clinic name, address, locality, city, phone & timings |
+| `POST` | `/admin/clinics/:id/upload-asset?kind=logo\|banner\|bill-bg` | Upload clinic logo, banner, or bill background directly to Cloudflare R2 |
+| `POST` | `/admin/clinics/:clinicId/doctors` | Add another doctor under an existing hospital/clinic |
 | `PATCH` | `/admin/clinics/:clinicId/doctors/:doctorId` | Update doctor details, login phone, or reset password |
 | `PATCH` | `/admin/clinics/:clinicId/staff/:userId` | Update receptionist/staff name, login phone, or reset password |
 | `GET` | `/admin/whatsapp-logs` | Recent WhatsApp delivery logs across clinics |
@@ -58,7 +61,7 @@ Frontend route constants: `frontend/src/lib/endpoints.ts` (`API_ENDPOINTS`)
 | `POST` | `/appointments/book` | Public | No-login booking (`clinicId`, `doctorId`, `patientName`, `patientPhone`, `patientAge?`, `appointmentDate?`) |
 | `GET` | `/appointments/track/:id` | Public | Live token status, current serving token, tokens ahead (respects `queueOrder`), delay, Rx & Invoice URLs |
 | `POST` | `/appointments/walk-in` | `DOCTOR`, `RECEPTIONIST` | Quick counter walk-in using JWT `clinicId` |
-| `GET` | `/appointments/queue` | `DOCTOR`, `RECEPTIONIST` | Waiting, In Consultation, Completed & No-Show lists (sorted by `queueOrder`, `tokenNumber`) + `clinic.branding` |
+| `GET` | `/appointments/queue` | `DOCTOR`, `RECEPTIONIST` | Waiting, In Consultation, Completed & No-Show lists (optional `?doctorId=...`, sorted by `queueOrder`, `tokenNumber`) + `clinic.branding` + `clinicDoctors` |
 | `POST` | `/appointments/call-next` | `DOCTOR`, `RECEPTIONIST` | Completes current token, activates next token in rearranged order, fires WhatsApp alert & Socket.io update |
 | `POST` | `/appointments/delay` | `DOCTOR`, `RECEPTIONIST` | Adds/clears `delayMinutes` and broadcasts update |
 | `PATCH` | `/appointments/:id/status` | `DOCTOR`, `RECEPTIONIST` | Update status (`CHECKED_IN`, `NO_SHOW`, `CANCELLED`, `COMPLETED`) |
