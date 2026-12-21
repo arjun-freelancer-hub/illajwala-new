@@ -59,6 +59,10 @@ export const API_ENDPOINTS = {
       `/admin/clinics/${encodeURIComponent(id)}/toggle-active`,
     CLINIC_DOMAIN: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/domain`,
     CLINIC_BRANDING: (id: string) => `/admin/clinics/${encodeURIComponent(id)}/branding`,
+    UPDATE_DOCTOR: (clinicId: string, doctorId: string) =>
+      `/admin/clinics/${encodeURIComponent(clinicId)}/doctors/${encodeURIComponent(doctorId)}`,
+    UPDATE_STAFF: (clinicId: string, userId: string) =>
+      `/admin/clinics/${encodeURIComponent(clinicId)}/staff/${encodeURIComponent(userId)}`,
     WHATSAPP_LOGS: '/admin/whatsapp-logs',
     RETRY_WHATSAPP_LOG: (id: string) => `/admin/whatsapp-logs/${encodeURIComponent(id)}/retry`,
   },

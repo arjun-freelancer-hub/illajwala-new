@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import ClinicAccountsEditor, { EditableDoctor, EditableStaff } from '@/components/ClinicAccountsEditor';
 import ClinicSettingsEditor from '@/components/ClinicSettingsEditor';
 import { apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
@@ -18,6 +19,7 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  Users,
   X,
 } from 'lucide-react';
 
@@ -43,8 +45,8 @@ interface AdminClinic {
   isActive: boolean;
   whatsappUsed: number;
   whatsappQuota: number;
-  doctors: { id: string; specialty: string; consultationFee: number; user: { name: string; phone: string } }[];
-  staff: { id: string; name: string; phone: string }[];
+  doctors: EditableDoctor[];
+  staff: EditableStaff[];
   _count: { appointments: number; invoices: number };
 }
 
@@ -73,6 +75,7 @@ export default function SuperAdminConsolePage() {
   const [showForm, setShowForm] = useState(false);
   const [creatingClinic, setCreatingClinic] = useState(false);
   const [editingClinic, setEditingClinic] = useState<AdminClinic | null>(null);
+  const [accountsClinic, setAccountsClinic] = useState<AdminClinic | null>(null);
   const [clinicName, setClinicName] = useState('');
   const [slug, setSlug] = useState('');
   const [locality, setLocality] = useState('');
@@ -472,6 +475,13 @@ export default function SuperAdminConsolePage() {
                       <td className="py-3 pr-4">
                         <div className="flex flex-wrap gap-1.5">
                           <button
+                            onClick={() => setAccountsClinic(c)}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            <Users className="h-3 w-3" />
+                            Doctors &amp; Staff
+                          </button>
+                          <button
                             onClick={() => setEditingClinic(c)}
                             className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
                           >
@@ -611,6 +621,36 @@ export default function SuperAdminConsolePage() {
                 });
                 await loadAll(auth.accessToken);
               }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Admin Doctors & Staff Accounts Modal */}
+      {accountsClinic && auth && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:py-10">
+          <div className="w-full max-w-2xl rounded-3xl bg-slate-50 p-5 shadow-2xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900">{accountsClinic.name}</h2>
+                <p className="text-xs text-slate-500">
+                  Update doctor &amp; receptionist details, login phone numbers, or reset passwords.
+                </p>
+              </div>
+              <button
+                onClick={() => setAccountsClinic(null)}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <ClinicAccountsEditor
+              clinicId={accountsClinic.id}
+              doctors={accountsClinic.doctors}
+              staff={accountsClinic.staff}
+              token={auth.accessToken}
+              onSaved={() => loadAll(auth.accessToken)}
             />
           </div>
         </div>

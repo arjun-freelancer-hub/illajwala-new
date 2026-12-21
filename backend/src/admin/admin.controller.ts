@@ -7,7 +7,11 @@ import {
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { CreateClinicOnboardingDto } from './admin.dto';
+import {
+  CreateClinicOnboardingDto,
+  UpdateDoctorAdminDto,
+  UpdateStaffAdminDto,
+} from './admin.dto';
 import { AdminService } from './admin.service';
 
 @Controller('admin')
@@ -49,6 +53,24 @@ export class AdminController {
   @Patch('clinics/:id/branding')
   updateClinicBranding(@Param('id') id: string, @Body() dto: UpdateClinicBrandingDto) {
     return this.adminService.updateClinicBranding(id, dto);
+  }
+
+  @Patch('clinics/:clinicId/doctors/:doctorId')
+  updateDoctor(
+    @Param('clinicId') clinicId: string,
+    @Param('doctorId') doctorId: string,
+    @Body() dto: UpdateDoctorAdminDto,
+  ) {
+    return this.adminService.updateDoctor(clinicId, doctorId, dto);
+  }
+
+  @Patch('clinics/:clinicId/staff/:userId')
+  updateStaff(
+    @Param('clinicId') clinicId: string,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateStaffAdminDto,
+  ) {
+    return this.adminService.updateStaff(clinicId, userId, dto);
   }
 
   @Get('whatsapp-logs')

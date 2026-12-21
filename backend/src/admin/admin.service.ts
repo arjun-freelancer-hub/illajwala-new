@@ -10,7 +10,11 @@ import {
 import { Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { CreateClinicOnboardingDto } from './admin.dto';
+import {
+  CreateClinicOnboardingDto,
+  UpdateDoctorAdminDto,
+  UpdateStaffAdminDto,
+} from './admin.dto';
 
 @Injectable()
 export class AdminService {
@@ -226,6 +230,90 @@ export class AdminService {
       ...updated,
       branding: nextBranding,
     };
+  }
+
+  async updateDoctor(clinicId: string, doctorId: string, dto: UpdateDoctorAdminDto) {
+    const doctor = await this.prisma.doctor.findFirst({
+      where: { id: doctorId, clinicId },
+      include: { user: true },
+    });
+    if (!doctor) throw new NotFoundException('Doctor not found in this clinic');
+
+    if (dto.phone && dto.phone !== doctor.user.phone) {
+      const existing = await this.prisma.user.findFirst({
+        where: { phone: dto.phone, NOT: { id: doctor.userId } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException(`Phone "${dto.phone}" is already registered`);
+      }
+    }
+
+    const passwordHash =
+      dto.password && dto.password.trim().length > 0
+        ? await bcrypt.hash(dto.password, 10)
+        : undefined;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.name !== undefined || dto.phone !== undefined || passwordHash) {
+        await tx.user.update({
+          where: { id: doctor.userId },
+          data: {
+            ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+            ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+            ...(passwordHash ? { passwordHash } : {}),
+          },
+        });
+      }
+
+      return tx.doctor.update({
+        where: { id: doctor.id },
+        data: {
+          ...(dto.specialty !== undefined ? { specialty: dto.specialty.trim() } : {}),
+          ...(dto.qualification !== undefined ? { qualification: dto.qualification.trim() } : {}),
+          ...(dto.registrationNo !== undefined
+            ? { registrationNo: dto.registrationNo.trim() }
+            : {}),
+          ...(dto.consultationFee !== undefined ? { consultationFee: dto.consultationFee } : {}),
+          ...(dto.avgConsultMins !== undefined ? { avgConsultMins: dto.avgConsultMins } : {}),
+        },
+        include: {
+          user: { select: { id: true, name: true, phone: true } },
+        },
+      });
+    });
+  }
+
+  async updateStaff(clinicId: string, userId: string, dto: UpdateStaffAdminDto) {
+    const staff = await this.prisma.user.findFirst({
+      where: { id: userId, clinicId, role: Role.RECEPTIONIST },
+    });
+    if (!staff) throw new NotFoundException('Staff member not found in this clinic');
+
+    if (dto.phone && dto.phone !== staff.phone) {
+      const existing = await this.prisma.user.findFirst({
+        where: { phone: dto.phone, NOT: { id: userId } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException(`Phone "${dto.phone}" is already registered`);
+      }
+    }
+
+    const passwordHash =
+      dto.password && dto.password.trim().length > 0
+        ? await bcrypt.hash(dto.password, 10)
+        : undefined;
+
+    return this.prisma.user.update({
+      where: { id: staff.id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+        ...(passwordHash ? { passwordHash } : {}),
+      },
+      select: { id: true, name: true, phone: true, role: true },
+    });
   }
 
   async listWhatsAppLogs() {
