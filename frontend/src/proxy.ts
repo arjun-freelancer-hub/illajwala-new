@@ -110,6 +110,19 @@ export async function proxy(req: NextRequest) {
   }
 
   if (clinicSlug) {
+    // Redirect main-platform patient pages back to illajwala.com
+    if (
+      pathname === '/doctors' ||
+      pathname.startsWith('/doctors/') ||
+      pathname === '/my-visits' ||
+      pathname.startsWith('/my-visits/')
+    ) {
+      const targetBase = host.endsWith('.localhost')
+        ? `${req.nextUrl.protocol}//localhost:${req.nextUrl.port || '3000'}`
+        : `https://${ROOT_DOMAIN}`;
+      return NextResponse.redirect(`${targetBase}${pathname}${search}`);
+    }
+
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set('x-clinic-slug', clinicSlug);
 
