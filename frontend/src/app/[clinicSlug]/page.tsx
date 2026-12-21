@@ -534,14 +534,9 @@ export default function ClinicLandingPage() {
               Illajwala
             </a>
           </span>
-          <div className="flex gap-4">
-            <a href={getMainSiteUrl('/my-visits')} className="font-semibold hover:text-slate-900">
-              My Visits
-            </a>
-            <a href={getMainSiteUrl('/doctors')} className="font-semibold hover:text-slate-900">
-              Find Doctors
-            </a>
-          </div>
+          <Link href="/clinic" className="font-semibold hover:text-slate-900">
+            Counter Login
+          </Link>
         </div>
       </footer>
 
