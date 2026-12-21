@@ -19,6 +19,7 @@ import { StorageService } from '../storage/storage.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import {
   AddDoctorAdminDto,
+  AddStaffAdminDto,
   CreateClinicOnboardingDto,
   UpdateDoctorAdminDto,
   UpdateStaffAdminDto,
@@ -380,6 +381,33 @@ export class AdminService {
           user: { select: { id: true, name: true, phone: true } },
         },
       });
+    });
+  }
+
+  async addStaff(clinicId: string, dto: AddStaffAdminDto) {
+    const clinic = await this.prisma.clinic.findUnique({ where: { id: clinicId } });
+    if (!clinic) throw new NotFoundException('Clinic not found');
+
+    const cleanPhone = dto.phone.trim();
+    const existing = await this.prisma.user.findUnique({
+      where: { phone: cleanPhone },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException(`Phone "${cleanPhone}" is already registered`);
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    return this.prisma.user.create({
+      data: {
+        name: dto.name.trim(),
+        phone: cleanPhone,
+        passwordHash,
+        role: Role.RECEPTIONIST,
+        clinicId: clinic.id,
+      },
+      select: { id: true, name: true, phone: true, role: true, clinicId: true, createdAt: true },
     });
   }
 

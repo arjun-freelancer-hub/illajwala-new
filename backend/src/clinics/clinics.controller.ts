@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '../generated/prisma/client';
+import { AddStaffAdminDto, UpdateStaffAdminDto } from '../admin/admin.dto';
 import {
   UpdateClinicBrandingDto,
   UpdateClinicDomainDto,
@@ -74,6 +76,38 @@ export class ClinicsController {
     @Query('kind') kind?: string,
   ) {
     return this.clinicsService.uploadStaffClinicAsset(user, file, kind);
+  }
+
+  @Get('clinics/me/staff')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  listMyStaff(@CurrentUser() user: AuthUser) {
+    return this.clinicsService.listStaffMembers(user);
+  }
+
+  @Post('clinics/me/staff')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  addMyStaff(@CurrentUser() user: AuthUser, @Body() dto: AddStaffAdminDto) {
+    return this.clinicsService.addStaffMember(user, dto);
+  }
+
+  @Patch('clinics/me/staff/:userId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  updateMyStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateStaffAdminDto,
+  ) {
+    return this.clinicsService.updateStaffMember(user, userId, dto);
+  }
+
+  @Delete('clinics/me/staff/:userId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  removeMyStaff(@CurrentUser() user: AuthUser, @Param('userId') userId: string) {
+    return this.clinicsService.removeStaffMember(user, userId);
   }
 
   @Get('clinics/:slug')

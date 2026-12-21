@@ -5,6 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import { Role } from '../generated/prisma/client';
+import { AddStaffAdminDto, UpdateStaffAdminDto } from '../admin/admin.dto';
 import {
   DEFAULT_CLINIC_BRANDING,
   UpdateClinicBrandingDto,
@@ -237,6 +240,118 @@ export class ClinicsService {
 
     const url = await this.storage.uploadBuffer(key, file.buffer, file.mimetype || 'image/png');
     return { url, kind: safeKind };
+  }
+
+  async listStaffMembers(user: AuthUser) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    return this.prisma.user.findMany({
+      where: {
+        clinicId: user.clinicId,
+        role: Role.RECEPTIONIST,
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async addStaffMember(user: AuthUser, dto: AddStaffAdminDto) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const cleanPhone = dto.phone.trim();
+    const existing = await this.prisma.user.findUnique({
+      where: { phone: cleanPhone },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException(`Phone "${cleanPhone}" is already registered`);
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    return this.prisma.user.create({
+      data: {
+        name: dto.name.trim(),
+        phone: cleanPhone,
+        passwordHash,
+        role: Role.RECEPTIONIST,
+        clinicId: user.clinicId,
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async updateStaffMember(user: AuthUser, userId: string, dto: UpdateStaffAdminDto) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const staff = await this.prisma.user.findFirst({
+      where: { id: userId, clinicId: user.clinicId, role: Role.RECEPTIONIST },
+    });
+    if (!staff) throw new NotFoundException('Staff member not found in this clinic');
+
+    if (dto.phone && dto.phone !== staff.phone) {
+      const existing = await this.prisma.user.findFirst({
+        where: { phone: dto.phone, NOT: { id: userId } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException(`Phone "${dto.phone}" is already registered`);
+      }
+    }
+
+    const passwordHash =
+      dto.password && dto.password.trim().length > 0
+        ? await bcrypt.hash(dto.password, 10)
+        : undefined;
+
+    return this.prisma.user.update({
+      where: { id: staff.id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+        ...(passwordHash ? { passwordHash } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async removeStaffMember(user: AuthUser, userId: string) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+    if (user.userId === userId) {
+      throw new BadRequestException('You cannot remove your own active login account');
+    }
+
+    const staff = await this.prisma.user.findFirst({
+      where: { id: userId, clinicId: user.clinicId, role: Role.RECEPTIONIST },
+      select: { id: true },
+    });
+    if (!staff) throw new NotFoundException('Staff member not found in this clinic');
+
+    await this.prisma.user.delete({ where: { id: staff.id } });
+    return { deleted: true, id: staff.id };
   }
 
   async getPublicClinicBySlug(slug: string) {

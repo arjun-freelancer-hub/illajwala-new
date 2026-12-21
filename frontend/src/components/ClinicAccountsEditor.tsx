@@ -305,6 +305,7 @@ function StaffCard({
 
 export default function ClinicAccountsEditor({ clinicId, doctors, staff, token, onSaved }: Props) {
   const [showAddDoctor, setShowAddDoctor] = useState(false);
+  const [showAddStaff, setShowAddStaff] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -312,7 +313,11 @@ export default function ClinicAccountsEditor({ clinicId, doctors, staff, token, 
   const [newQualification, setNewQualification] = useState('');
   const [newRegNo, setNewRegNo] = useState('');
   const [newFee, setNewFee] = useState('');
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffPhone, setNewStaffPhone] = useState('');
+  const [newStaffPassword, setNewStaffPassword] = useState('');
   const [adding, setAdding] = useState(false);
+  const [addingStaff, setAddingStaff] = useState(false);
   const [addMsg, setAddMsg] = useState('');
   const [addErr, setAddErr] = useState('');
 
@@ -352,24 +357,68 @@ export default function ClinicAccountsEditor({ clinicId, doctors, staff, token, 
     }
   }
 
+  async function handleAddStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setAddMsg('');
+    setAddErr('');
+    setAddingStaff(true);
+    try {
+      await apiFetch(API_ENDPOINTS.ADMIN.ADD_STAFF(clinicId), {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          name: newStaffName.trim(),
+          phone: newStaffPhone.replace(/\D/g, '').slice(-10),
+          password: newStaffPassword.trim(),
+        }),
+      });
+      setNewStaffName('');
+      setNewStaffPhone('');
+      setNewStaffPassword('');
+      setShowAddStaff(false);
+      await onSaved();
+      setAddMsg('New counter staff account added to this clinic!');
+    } catch (e: any) {
+      setAddErr(e?.message || 'Failed to add staff');
+    } finally {
+      setAddingStaff(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold text-slate-600">
           {doctors.length} {doctors.length === 1 ? 'Doctor' : 'Doctors'} • {staff.length} Staff
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setShowAddDoctor((v) => !v);
-            setAddErr('');
-            setAddMsg('');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-        >
-          {showAddDoctor ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-          {showAddDoctor ? 'Cancel' : 'Add Another Doctor'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddStaff((v) => !v);
+              setShowAddDoctor(false);
+              setAddErr('');
+              setAddMsg('');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            {showAddStaff ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            {showAddStaff ? 'Cancel' : 'Add Staff'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddDoctor((v) => !v);
+              setShowAddStaff(false);
+              setAddErr('');
+              setAddMsg('');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+          >
+            {showAddDoctor ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            {showAddDoctor ? 'Cancel' : 'Add Another Doctor'}
+          </button>
+        </div>
       </div>
 
       {addMsg && (
@@ -381,6 +430,59 @@ export default function ClinicAccountsEditor({ clinicId, doctors, staff, token, 
         <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
           {addErr}
         </p>
+      )}
+
+      {showAddStaff && (
+        <form
+          onSubmit={handleAddStaff}
+          className="rounded-2xl border border-sky-200 bg-sky-50/50 p-5 shadow-xs"
+        >
+          <h3 className="text-sm font-extrabold text-sky-900">
+            Add Counter / Reception Staff Login
+          </h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <input
+              required
+              minLength={2}
+              placeholder="Staff Name"
+              value={newStaffName}
+              onChange={(e) => setNewStaffName(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              type="tel"
+              inputMode="numeric"
+              pattern="\d{10}"
+              maxLength={10}
+              placeholder="10-digit Login Phone"
+              value={newStaffPhone}
+              onChange={(e) => setNewStaffPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              required
+              type="password"
+              minLength={6}
+              placeholder="Password (min 6 chars)"
+              value={newStaffPassword}
+              onChange={(e) => setNewStaffPassword(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={addingStaff}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {addingStaff ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
+            {addingStaff ? 'Adding Staff...' : 'Save New Staff'}
+          </button>
+        </form>
       )}
 
       {showAddDoctor && (

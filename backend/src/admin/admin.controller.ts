@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import {
   AddDoctorAdminDto,
+  AddStaffAdminDto,
   CreateClinicOnboardingDto,
   UpdateDoctorAdminDto,
   UpdateStaffAdminDto,
@@ -100,6 +101,11 @@ export class AdminController {
     @Body() dto: UpdateDoctorAdminDto,
   ) {
     return this.adminService.updateDoctor(clinicId, doctorId, dto);
+  }
+
+  @Post('clinics/:clinicId/staff')
+  addStaff(@Param('clinicId') clinicId: string, @Body() dto: AddStaffAdminDto) {
+    return this.adminService.addStaff(clinicId, dto);
   }
 
   @Patch('clinics/:clinicId/staff/:userId')

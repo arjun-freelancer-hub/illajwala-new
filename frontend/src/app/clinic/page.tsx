@@ -584,7 +584,7 @@ export default function ClinicWorkspacePage() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                   >
                     <Settings className="h-3.5 w-3.5" />
-                    Domain &amp; Design
+                    Staff &amp; Settings
                   </Link>
                   <a
                     href={getClinicBaseUrl(board.clinic)}

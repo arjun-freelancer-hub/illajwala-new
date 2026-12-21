@@ -18,6 +18,8 @@ export const API_ENDPOINTS = {
     ME_PROFILE: '/clinics/me/profile',
     ME_UPLOAD_ASSET: (kind: 'logo' | 'banner' | 'bill-bg') =>
       `/clinics/me/upload-asset?kind=${encodeURIComponent(kind)}`,
+    ME_STAFF: '/clinics/me/staff',
+    ME_STAFF_ITEM: (userId: string) => `/clinics/me/staff/${encodeURIComponent(userId)}`,
   },
 
   DOCTORS: {
@@ -72,6 +74,8 @@ export const API_ENDPOINTS = {
       `/admin/clinics/${encodeURIComponent(clinicId)}/doctors`,
     UPDATE_DOCTOR: (clinicId: string, doctorId: string) =>
       `/admin/clinics/${encodeURIComponent(clinicId)}/doctors/${encodeURIComponent(doctorId)}`,
+    ADD_STAFF: (clinicId: string) =>
+      `/admin/clinics/${encodeURIComponent(clinicId)}/staff`,
     UPDATE_STAFF: (clinicId: string, userId: string) =>
       `/admin/clinics/${encodeURIComponent(clinicId)}/staff/${encodeURIComponent(userId)}`,
     WHATSAPP_LOGS: '/admin/whatsapp-logs',

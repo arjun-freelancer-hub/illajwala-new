@@ -157,6 +157,20 @@ export class UpdateDoctorAdminDto {
   avgConsultMins?: number;
 }
 
+export class AddStaffAdminDto {
+  @IsString()
+  @MinLength(2)
+  name: string;
+
+  @IsString()
+  @Matches(/^\d{10}$/, { message: 'Staff phone must be 10 digits' })
+  phone: string;
+
+  @IsString()
+  @MinLength(6)
+  password: string;
+}
+
 export class UpdateStaffAdminDto {
   @IsOptional()
   @IsString()

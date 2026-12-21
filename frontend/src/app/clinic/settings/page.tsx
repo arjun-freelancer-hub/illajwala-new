@@ -7,6 +7,7 @@ import ClinicSettingsEditor, {
   ClinicDomainAndBrandingData,
   ClinicProfilePayload,
 } from '@/components/ClinicSettingsEditor';
+import ClinicStaffManager from '@/components/ClinicStaffManager';
 import { apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
 import { ClinicBranding } from '@/lib/domain';
@@ -126,7 +127,7 @@ export default function ClinicSettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
         {loading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
             Loading domain & landing page settings...
@@ -136,14 +137,19 @@ export default function ClinicSettingsPage() {
             {error || 'Clinic settings not available'}
           </div>
         ) : (
-          <ClinicSettingsEditor
-            clinic={clinic}
-            isAdmin={false}
-            onSaveDomain={handleSaveDomain}
-            onSaveBranding={handleSaveBranding}
-            onSaveProfile={handleSaveProfile}
-            onUploadAsset={handleUploadAsset}
-          />
+          <>
+            {auth && (
+              <ClinicStaffManager token={auth.accessToken} currentUserId={auth.user.userId} />
+            )}
+            <ClinicSettingsEditor
+              clinic={clinic}
+              isAdmin={false}
+              onSaveDomain={handleSaveDomain}
+              onSaveBranding={handleSaveBranding}
+              onSaveProfile={handleSaveProfile}
+              onUploadAsset={handleUploadAsset}
+            />
+          </>
         )}
       </main>
     </div>
