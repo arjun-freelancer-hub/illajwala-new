@@ -2,10 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Stethoscope, UserCheck } from 'lucide-react';
+import { getMainSiteUrl } from '@/lib/domain';
+import { Activity, ExternalLink, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
 
 export default function Navbar() {
   const pathname = usePathname();
+  const isAdmin =
+    pathname === '/admin' ||
+    pathname?.startsWith('/admin/') ||
+    (typeof window !== 'undefined' && window.location.hostname.startsWith('admin.'));
 
   const links = [
     { href: '/doctors', label: 'Find Doctors', icon: Stethoscope },
@@ -15,38 +20,58 @@ export default function Navbar() {
   return (
     <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-            <Activity className="h-5 w-5" />
+        <Link href={isAdmin ? '/' : '/'} className="flex items-center gap-2.5">
+          <div
+            className={`flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm ${
+              isAdmin ? 'bg-slate-900' : 'bg-emerald-600'
+            }`}
+          >
+            {isAdmin ? <ShieldCheck className="h-5 w-5" /> : <Activity className="h-5 w-5" />}
           </div>
           <div>
             <span className="text-lg font-bold tracking-tight text-slate-900">Illajwala</span>
-            <span className="ml-2 hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-block">
-              Patna Clinic Network
+            <span
+              className={`ml-2 hidden rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline-block ${
+                isAdmin ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              {isAdmin ? 'Super Admin' : 'Patna Clinic Network'}
             </span>
           </div>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
-          {links.map((item) => {
-            const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        {isAdmin ? (
+          <a
+            href={getMainSiteUrl('/')}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            Main Site
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        ) : (
+          <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
+            {links.map((item) => {
+              const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </header>
   );

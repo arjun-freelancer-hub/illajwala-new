@@ -50,6 +50,20 @@ export async function proxy(req: NextRequest) {
   // 1. Admin Subdomain: admin.illajwala.com / admin.localhost
   const isAdminHost = host === `admin.${ROOT_DOMAIN}` || host === 'admin.localhost';
   if (isAdminHost) {
+    // Redirect patient-only routes back to the main domain instead of 404
+    if (
+      pathname === '/doctors' ||
+      pathname.startsWith('/doctors/') ||
+      pathname === '/my-visits' ||
+      pathname.startsWith('/my-visits/') ||
+      pathname.startsWith('/track/')
+    ) {
+      const targetBase =
+        host === 'admin.localhost'
+          ? `${req.nextUrl.protocol}//localhost:${req.nextUrl.port || '3000'}`
+          : `https://${ROOT_DOMAIN}`;
+      return NextResponse.redirect(`${targetBase}${pathname}${search}`);
+    }
     if (pathname === '/') {
       const url = req.nextUrl.clone();
       url.pathname = '/admin';
