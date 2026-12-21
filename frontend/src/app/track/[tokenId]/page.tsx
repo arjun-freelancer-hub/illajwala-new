@@ -5,18 +5,22 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { io } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import { API_BASE_URL, apiFetch } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
   Download,
   FileImage,
+  Home,
   MapPin,
   Radio,
   Receipt,
   RefreshCw,
+  Share2,
 } from 'lucide-react';
 
 interface TrackerData {
@@ -59,10 +63,13 @@ export default function LiveTokenTrackerPage() {
   const [delayMinutes, setDelayMinutes] = useState(0);
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [error, setError] = useState('');
 
-  async function loadTracker() {
+  async function loadTracker(isManual = false) {
     if (!tokenId) return;
+    if (isManual) setRefreshing(true);
     try {
       const res = await apiFetch<TrackerData>(API_ENDPOINTS.APPOINTMENTS.TRACK(tokenId));
       setData(res);
@@ -73,6 +80,18 @@ export default function LiveTokenTrackerPage() {
       setError(err?.message || 'Unable to load token');
     } finally {
       setLoading(false);
+      if (isManual) setRefreshing(false);
+    }
+  }
+
+  async function handleCopyShareLink() {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
     }
   }
 
@@ -130,18 +149,41 @@ export default function LiveTokenTrackerPage() {
   const estimatedWait = effectiveAhead * (data?.avgConsultMins || 10) + delayMinutes;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-dvh flex-col bg-slate-50">
       <Navbar />
 
-      <main className="mx-auto max-w-lg px-4 py-8">
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-            Connecting to live clinic queue...
+          <div className="animate-pulse rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="h-3 w-40 rounded bg-slate-200" />
+            <div className="mt-3 h-7 w-52 rounded bg-slate-200" />
+            <div className="mt-6 grid grid-cols-2 gap-4">
+              <div className="h-24 rounded-xl bg-slate-100" />
+              <div className="h-24 rounded-xl bg-slate-100" />
+            </div>
+            <div className="mt-5 h-12 rounded-2xl bg-slate-100" />
           </div>
         ) : !data ? (
           <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center">
             <h1 className="text-lg font-bold text-slate-900">Token Not Found</h1>
-            <p className="mt-1 text-sm text-slate-600">{error}</p>
+            <p className="mt-1 text-sm text-slate-600">{error || 'This token link may be invalid or expired.'}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => loadTracker(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Home className="h-3.5 w-3.5" />
+                Go Home
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="space-y-5">
@@ -208,6 +250,12 @@ export default function LiveTokenTrackerPage() {
                   <div className="rounded-2xl bg-emerald-600 p-4 text-center font-bold text-white shadow-sm">
                     It is your turn! Please proceed to {data.doctorName}&rsquo;s cabin.
                   </div>
+                ) : effectiveAhead === 0 ? (
+                  <div className="rounded-2xl bg-amber-100 p-4 text-center text-sm font-bold text-amber-900">
+                    {currentToken > 0
+                      ? 'You are next in queue! Please wait near the doctor cabin.'
+                      : 'Queue starting soon — you are first in line!'}
+                  </div>
                 ) : effectiveAhead <= 3 && currentToken > 0 ? (
                   <div className="rounded-2xl bg-amber-100 p-4 text-center text-sm font-bold text-amber-900">
                     Almost your turn! Only {effectiveAhead} patient(s) ahead. Please reach the
@@ -226,18 +274,39 @@ export default function LiveTokenTrackerPage() {
                 )}
               </div>
 
-              <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span className="flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
                   {data.clinicAddress}
                 </span>
-                <button
-                  onClick={loadTracker}
-                  className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Refresh
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyShareLink}
+                    className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-emerald-700"
+                  >
+                    {copiedLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-3.5 w-3.5" />
+                        Share
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={refreshing}
+                    onClick={() => loadTracker(true)}
+                    className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
+                    {refreshing ? 'Syncing...' : 'Refresh'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -296,8 +365,27 @@ export default function LiveTokenTrackerPage() {
                         <strong>Diagnosis:</strong> {data.prescription.diagnosis}
                       </p>
                     )}
+                    {data.prescription.medicines && data.prescription.medicines.length > 0 && (
+                      <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          Medicines
+                        </p>
+                        <ul className="mt-1.5 divide-y divide-slate-100 text-xs">
+                          {data.prescription.medicines.map((m, idx) => (
+                            <li key={idx} className="flex items-center justify-between gap-2 py-1.5">
+                              <span className="font-semibold text-slate-900">{m.name}</span>
+                              <span className="shrink-0 text-slate-600">
+                                {m.dosage} • {m.duration}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     {data.prescription.notes && (
-                      <p className="mt-1 text-xs text-slate-600">{data.prescription.notes}</p>
+                      <p className="mt-2 text-xs text-slate-600">
+                        <strong>Notes:</strong> {data.prescription.notes}
+                      </p>
                     )}
                     {data.prescription.imageUrl && (
                       <img
@@ -320,6 +408,8 @@ export default function LiveTokenTrackerPage() {
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

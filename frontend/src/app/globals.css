@@ -6,6 +6,10 @@
   --ink: #0f172a;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--ink);

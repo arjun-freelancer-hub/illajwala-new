@@ -72,7 +72,7 @@ export default function SuperAdminConsolePage() {
   const [clinics, setClinics] = useState<AdminClinic[]>([]);
   const [logs, setLogs] = useState<WhatsAppLogItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [togglingVerifyId, setTogglingVerifyId] = useState<string | null>(null);
   const [togglingActiveId, setTogglingActiveId] = useState<string | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
@@ -97,10 +97,20 @@ export default function SuperAdminConsolePage() {
   const [receptionistPhone, setReceptionistPhone] = useState('');
   const [receptionistPassword, setReceptionistPassword] = useState('');
 
-  function flash(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(''), 4000);
+  function flash(msg: string, type: 'success' | 'error' = 'success') {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (editingClinic) setEditingClinic(null);
+      else if (accountsClinic) setAccountsClinic(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingClinic, accountsClinic]);
 
   async function loadAll(token: string) {
     try {
@@ -176,7 +186,7 @@ export default function SuperAdminConsolePage() {
       await loadAll(auth.accessToken);
       flash('New Patna clinic onboarded!');
     } catch (err: any) {
-      flash(err?.message || 'Onboarding failed');
+      flash(err?.message || 'Onboarding failed', 'error');
     } finally {
       setCreatingClinic(false);
     }
@@ -189,7 +199,7 @@ export default function SuperAdminConsolePage() {
       await apiFetch(API_ENDPOINTS.ADMIN.VERIFY_CLINIC(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
-      flash(err?.message || 'Failed to update verification status');
+      flash(err?.message || 'Failed to update verification status', 'error');
     } finally {
       setTogglingVerifyId(null);
     }
@@ -202,7 +212,7 @@ export default function SuperAdminConsolePage() {
       await apiFetch(API_ENDPOINTS.ADMIN.TOGGLE_CLINIC_ACTIVE(id), { method: 'PATCH', token: auth.accessToken });
       await loadAll(auth.accessToken);
     } catch (err: any) {
-      flash(err?.message || 'Failed to update clinic status');
+      flash(err?.message || 'Failed to update clinic status', 'error');
     } finally {
       setTogglingActiveId(null);
     }
@@ -216,7 +226,7 @@ export default function SuperAdminConsolePage() {
       await loadAll(auth.accessToken);
       flash('Retried WhatsApp message');
     } catch (err: any) {
-      flash(err?.message || 'Failed to retry WhatsApp message');
+      flash(err?.message || 'Failed to retry WhatsApp message', 'error');
     } finally {
       setRetryingLogId(null);
     }
@@ -239,8 +249,22 @@ export default function SuperAdminConsolePage() {
 
       <main className="mx-auto max-w-6xl px-4 py-8">
         {toast && (
-          <div className="mb-4 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">
-            {toast}
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed right-4 bottom-4 left-4 z-50 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg sm:left-auto sm:max-w-md ${
+              toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
+            }`}
+          >
+            <span>{toast.msg}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToast(null)}
+              className="rounded-lg p-0.5 text-white/80 hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         )}
 

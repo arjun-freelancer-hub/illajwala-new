@@ -176,8 +176,9 @@ export default function ClinicQrBookingPage() {
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-5 sm:py-8">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Loading clinic booking page...
+          <div className="animate-pulse space-y-4">
+            <div className="h-96 rounded-2xl bg-white shadow-xs" />
+            <div className="h-20 rounded-2xl bg-white shadow-xs" />
           </div>
         ) : !clinic ? (
           <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center">
@@ -216,6 +217,7 @@ export default function ClinicQrBookingPage() {
                       <button
                         type="button"
                         key={doc.id}
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedDoctorId(doc.id)}
                         className="w-full rounded-xl border p-3.5 text-left transition"
                         style={{
@@ -226,13 +228,20 @@ export default function ClinicQrBookingPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <p
-                              className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide"
-                              style={{ color: primary }}
-                            >
-                              <Stethoscope className="h-3 w-3" />
-                              {doc.specialty}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p
+                                className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide"
+                                style={{ color: primary }}
+                              >
+                                <Stethoscope className="h-3 w-3" />
+                                {doc.specialty}
+                              </p>
+                              {!doc.isAvailable && (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                                  Unavailable
+                                </span>
+                              )}
+                            </div>
                             <p className="text-sm font-extrabold text-slate-900">{doc.name}</p>
                             <p className="text-[11px] text-slate-500">{doc.qualification}</p>
                           </div>
@@ -277,6 +286,7 @@ export default function ClinicQrBookingPage() {
                     type="text"
                     required
                     minLength={2}
+                    autoComplete="name"
                     value={patientName}
                     onChange={(e) => setPatientName(e.target.value)}
                     placeholder="e.g. Ankit Kumar"
@@ -294,6 +304,8 @@ export default function ClinicQrBookingPage() {
                     </span>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
                       required
                       pattern="\d{10}"
                       maxLength={10}
@@ -313,6 +325,7 @@ export default function ClinicQrBookingPage() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={120}
                     value={patientAge}
@@ -322,6 +335,12 @@ export default function ClinicQrBookingPage() {
                   />
                 </div>
 
+                {selectedDoctor && !selectedDoctor.isAvailable && (
+                  <div className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                    {selectedDoctor.name} is currently unavailable for live tokens.
+                  </div>
+                )}
+
                 {error && (
                   <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                     {error}
@@ -330,13 +349,15 @@ export default function ClinicQrBookingPage() {
 
                 <button
                   type="submit"
-                  disabled={submitting || !selectedDoctor}
+                  disabled={submitting || !selectedDoctor || !selectedDoctor.isAvailable}
                   className="w-full rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-50"
                   style={{ backgroundColor: primary }}
                 >
                   {submitting
                     ? 'Generating Token...'
-                    : `Get Token Now (Fee ₹${selectedDoctor?.consultationFee ?? 0})`}
+                    : selectedDoctor && !selectedDoctor.isAvailable
+                      ? 'Doctor Unavailable'
+                      : `Get Token Now (Fee ₹${selectedDoctor?.consultationFee ?? 0})`}
                 </button>
               </form>
             </section>
@@ -370,16 +391,24 @@ export default function ClinicQrBookingPage() {
       </main>
 
       <footer className="mt-auto border-t border-slate-200/80 bg-white/80 py-4">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 text-xs text-slate-500">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-slate-500">
           <span>
             Powered by{' '}
             <a href={getMainSiteUrl('/')} className="font-bold text-slate-800 hover:underline">
               Illajwala
             </a>
           </span>
-          <a href={getMainSiteUrl('/my-visits')} className="font-semibold hover:text-slate-900">
-            My Visits
-          </a>
+          <div className="flex flex-wrap items-center gap-4">
+            <a href={getMainSiteUrl('/privacy')} className="hover:text-slate-900 hover:underline">
+              Privacy
+            </a>
+            <a href={getMainSiteUrl('/terms')} className="hover:text-slate-900 hover:underline">
+              Terms
+            </a>
+            <a href={getMainSiteUrl('/my-visits')} className="font-semibold hover:text-slate-900">
+              My Visits
+            </a>
+          </div>
         </div>
       </footer>
     </div>

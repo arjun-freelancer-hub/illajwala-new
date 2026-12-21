@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import { apiFetch } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
 import { getClinicBaseUrl } from '@/lib/domain';
-import { ArrowRight, BadgeCheck, MapPin, Search, Sparkles, Stethoscope } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Clock, MapPin, Search, Sparkles, Stethoscope } from 'lucide-react';
 
 interface DirectoryDoctor {
   id: string;
@@ -36,6 +37,13 @@ interface DoctorFiltersResponse {
 
 const ALL_LOCALITIES = 'All Localities';
 const ALL_SPECIALTIES = 'All Specialties';
+const SYMPTOM_CHIPS = [
+  'Bukhar aur khansi',
+  'Daant me dard',
+  'Skin allergy / rash',
+  'Pet dard',
+  'Child checkup',
+];
 
 export default function DoctorsDirectoryPage() {
   const [doctors, setDoctors] = useState<DirectoryDoctor[]>([]);
@@ -90,9 +98,9 @@ export default function DoctorsDirectoryPage() {
     loadDoctors();
   }, [locality, specialty]);
 
-  async function handleSymptomMatch(e: React.FormEvent) {
-    e.preventDefault();
-    if (!symptoms.trim()) return;
+  async function runSymptomMatch(text: string) {
+    if (!text.trim()) return;
+    setSymptoms(text);
     setTriageLoading(true);
     setError('');
     try {
@@ -100,7 +108,7 @@ export default function DoctorsDirectoryPage() {
         API_ENDPOINTS.AI_TRIAGE.MATCH,
         {
           method: 'POST',
-          body: JSON.stringify({ symptoms }),
+          body: JSON.stringify({ symptoms: text }),
         },
       );
       setTriageBanner(res);
@@ -113,11 +121,25 @@ export default function DoctorsDirectoryPage() {
     }
   }
 
+  async function handleSymptomMatch(e: React.FormEvent) {
+    e.preventDefault();
+    await runSymptomMatch(symptoms);
+  }
+
+  function handleResetFilters() {
+    setLocality(ALL_LOCALITIES);
+    setSpecialty(ALL_SPECIALTIES);
+    setSearchQuery('');
+    setSymptoms('');
+    setTriageBanner(null);
+    loadDoctors(ALL_LOCALITIES, ALL_SPECIALTIES, '');
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-dvh flex-col bg-slate-50">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
             <BadgeCheck className="h-3.5 w-3.5" />
@@ -155,6 +177,22 @@ export default function DoctorsDirectoryPage() {
             </button>
           </form>
 
+          {/* Quick Symptom Chips */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-slate-500">Try:</span>
+            {SYMPTOM_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={triageLoading}
+                onClick={() => runSymptomMatch(chip)}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
           {triageBanner && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-4 py-2.5 text-xs text-sky-900">
               <span>
@@ -162,9 +200,11 @@ export default function DoctorsDirectoryPage() {
                 {triageBanner.reason} ({triageBanner.source})
               </span>
               <button
+                type="button"
                 onClick={() => {
                   setTriageBanner(null);
-                  setSpecialty('All Specialties');
+                  setSymptoms('');
+                  setSpecialty(ALL_SPECIALTIES);
                 }}
                 className="font-semibold text-sky-700 underline"
               >
@@ -176,9 +216,10 @@ export default function DoctorsDirectoryPage() {
           {/* Filters */}
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <select
+              aria-label="Filter by locality"
               value={locality}
               onChange={(e) => setLocality(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none focus:border-emerald-500"
             >
               <option value={ALL_LOCALITIES}>{ALL_LOCALITIES}</option>
               {localities.map((loc) => (
@@ -189,9 +230,10 @@ export default function DoctorsDirectoryPage() {
             </select>
 
             <select
+              aria-label="Filter by specialty"
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium outline-none focus:border-emerald-500"
             >
               <option value={ALL_SPECIALTIES}>{ALL_SPECIALTIES}</option>
               {specialty !== ALL_SPECIALTIES && !specialties.includes(specialty) && (
@@ -204,38 +246,60 @@ export default function DoctorsDirectoryPage() {
               ))}
             </select>
 
-            <div className="flex gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3">
-                <Search className="h-4 w-4 text-slate-400" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadDoctors();
+              }}
+              className="flex gap-2"
+            >
+              <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 focus-within:border-emerald-500">
+                <Search className="h-4 w-4 shrink-0 text-slate-400" />
                 <input
-                  type="text"
+                  type="search"
+                  aria-label="Search doctor or clinic name"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && loadDoctors()}
                   placeholder="Doctor or clinic name..."
                   className="w-full py-2 text-sm outline-none"
                 />
               </div>
               <button
-                onClick={() => loadDoctors()}
+                type="submit"
                 className="rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
               >
                 Go
               </button>
-            </div>
+            </form>
           </div>
         </div>
 
         {/* Results */}
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           {loading ? (
-            <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-              Loading verified doctors...
-            </div>
+            [0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="animate-pulse rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="h-3 w-28 rounded bg-slate-200" />
+                  <div className="h-5 w-14 rounded-full bg-slate-200" />
+                </div>
+                <div className="mt-3 h-6 w-48 rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-36 rounded bg-slate-100" />
+                <div className="mt-5 space-y-2">
+                  <div className="h-4 w-40 rounded bg-slate-200" />
+                  <div className="h-3 w-full rounded bg-slate-100" />
+                </div>
+                <div className="mt-5 h-10 w-full rounded-xl bg-slate-200" />
+              </div>
+            ))
           ) : error ? (
             <div className="col-span-full rounded-2xl border border-rose-200 bg-white p-8 text-center">
               <p className="text-sm font-medium text-rose-700">{error}</p>
               <button
+                type="button"
                 onClick={() => loadDoctors()}
                 className="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
@@ -244,17 +308,26 @@ export default function DoctorsDirectoryPage() {
             </div>
           ) : doctors.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-600">
-              No verified doctors matched this filter. Try &ldquo;All Localities&rdquo; or
-              &ldquo;All Specialties&rdquo;.
+              <p className="font-semibold text-slate-900">No verified doctors matched this filter.</p>
+              <p className="mt-1 text-sm">
+                Try clearing your filters or searching a different locality or specialty.
+              </p>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                Clear All Filters
+              </button>
             </div>
           ) : (
             doctors.map((doc) => (
               <div
                 key={doc.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-300 hover:shadow-md"
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-xs font-bold uppercase text-emerald-700">
                       <Stethoscope className="h-3.5 w-3.5" />
                       {doc.specialty}
@@ -263,10 +336,18 @@ export default function DoctorsDirectoryPage() {
                       ₹{doc.consultationFee}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-xl font-bold text-slate-900">{doc.name}</h2>
+                  <h2 className="mt-2 flex items-center gap-1.5 text-xl font-bold text-slate-900">
+                    <span>{doc.name}</span>
+                    {doc.clinic.isVerified && (
+                      <BadgeCheck
+                        className="h-4 w-4 shrink-0 text-emerald-600"
+                        aria-label="Verified Clinic"
+                      />
+                    )}
+                  </h2>
                   <p className="text-xs font-medium text-slate-500">{doc.qualification}</p>
 
-                  <div className="mt-4 space-y-1 text-sm text-slate-600">
+                  <div className="mt-4 space-y-1.5 text-sm text-slate-600">
                     <p className="font-semibold text-slate-800">{doc.clinic.name}</p>
                     <p className="flex items-start gap-1.5 text-xs">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -274,12 +355,18 @@ export default function DoctorsDirectoryPage() {
                         {doc.clinic.locality}, {doc.clinic.city} — {doc.clinic.address}
                       </span>
                     </p>
+                    {doc.timings && (
+                      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span>{doc.timings}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <a
                   href={getClinicBaseUrl(doc.clinic)}
-                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
                 >
                   Book Live Token
                   <ArrowRight className="h-4 w-4" />
@@ -289,6 +376,8 @@ export default function DoctorsDirectoryPage() {
           )}
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

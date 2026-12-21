@@ -96,8 +96,9 @@ export default function ClinicWorkspacePage() {
   const [board, setBoard] = useState<QueueBoardResponse | null>(null);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   // Walk-in modal
   const [showWalkIn, setShowWalkIn] = useState(false);
@@ -132,10 +133,28 @@ export default function ClinicWorkspacePage() {
   const [rxNotes, setRxNotes] = useState('');
   const [rxMedsText, setRxMedsText] = useState('');
 
-  function flash(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(''), 4000);
+  function flash(msg: string, type: 'success' | 'error' = 'success') {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (payAppt) setPayAppt(null);
+      else if (noShowAppt) setNoShowAppt(null);
+      else if (showWalkIn) setShowWalkIn(false);
+      else if (billingAppt) {
+        setBillingAppt(null);
+        setBillStep('edit');
+      } else if (rxAppt) {
+        setRxAppt(null);
+        setRxStep('edit');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [payAppt, noShowAppt, showWalkIn, billingAppt, rxAppt]);
 
   useEffect(() => {
     if (!rxFile) {
@@ -155,10 +174,13 @@ export default function ClinicWorkspacePage() {
         : API_ENDPOINTS.APPOINTMENTS.QUEUE;
       const data = await apiFetch<QueueBoardResponse>(url, { token });
       setBoard(data);
+      setLoadError('');
     } catch (err: any) {
       if (err?.message?.toLowerCase().includes('unauthorized')) {
         clearAuth('staff');
         router.push('/clinic/login');
+      } else {
+        setLoadError(err?.message || 'Unable to load clinic queue right now');
       }
     } finally {
       setLoading(false);
@@ -234,7 +256,7 @@ export default function ClinicWorkspacePage() {
           : 'No waiting patients left in queue',
       );
     } catch (err: any) {
-      flash(err?.message || 'Failed to advance queue');
+      flash(err?.message || 'Failed to advance queue', 'error');
     } finally {
       setBusy(false);
     }
@@ -256,7 +278,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       flash(`Doctor delay updated to ${res.delayMinutes} mins`);
     } catch (err: any) {
-      flash(err?.message || 'Failed to update doctor delay');
+      flash(err?.message || 'Failed to update doctor delay', 'error');
     } finally {
       setBusy(false);
     }
@@ -284,7 +306,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       flash(`Walk-in Token #${created.tokenNumber} added to Waiting Queue!`);
     } catch (err: any) {
-      flash(err?.message || 'Walk-in failed');
+      flash(err?.message || 'Walk-in failed', 'error');
     } finally {
       setBusy(false);
     }
@@ -308,7 +330,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       flash('PDF Receipt generated & sent via WhatsApp!');
     } catch (err: any) {
-      flash(err?.message || 'Billing failed');
+      flash(err?.message || 'Billing failed', 'error');
     } finally {
       setBusy(false);
     }
@@ -320,7 +342,7 @@ export default function ClinicWorkspacePage() {
     try {
       if (rxMode === 'photo') {
         if (!rxFile) {
-          flash('Please select or capture a prescription photo');
+          flash('Please select or capture a prescription photo', 'error');
           setBusy(false);
           return;
         }
@@ -356,7 +378,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       flash('Prescription saved & sent via WhatsApp!');
     } catch (err: any) {
-      flash(err?.message || 'Failed to save prescription');
+      flash(err?.message || 'Failed to save prescription', 'error');
     } finally {
       setBusy(false);
     }
@@ -374,7 +396,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       if (label) flash(label);
     } catch (err: any) {
-      flash(err?.message || 'Failed to update status');
+      flash(err?.message || 'Failed to update status', 'error');
     } finally {
       setBusy(false);
     }
@@ -400,7 +422,7 @@ export default function ClinicWorkspacePage() {
       await loadQueue(auth.accessToken);
       if (label) flash(label);
     } catch (err: any) {
-      flash(err?.message || 'Failed to update payment status');
+      flash(err?.message || 'Failed to update payment status', 'error');
     } finally {
       setPayingId(null);
     }
@@ -440,7 +462,7 @@ export default function ClinicWorkspacePage() {
           : `Queue order updated for Token #${current.tokenNumber}`,
       );
     } catch (err: any) {
-      flash(err?.message || 'Failed to reorder queue');
+      flash(err?.message || 'Failed to reorder queue', 'error');
     } finally {
       setReorderingId(null);
     }
@@ -466,8 +488,36 @@ export default function ClinicWorkspacePage() {
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {toast && (
-          <div className="mb-4 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm">
-            {toast}
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed right-4 bottom-4 left-4 z-50 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg sm:left-auto sm:max-w-md ${
+              toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
+            }`}
+          >
+            <span>{toast.msg}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToast(null)}
+              className="rounded-lg p-0.5 text-white/80 hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {loadError && !board && (
+          <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-rose-700">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => auth && loadQueue(auth.accessToken)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
           </div>
         )}
 
@@ -1144,9 +1194,10 @@ export default function ClinicWorkspacePage() {
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
               >
-                Issue Walk-In Token
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                {busy ? 'Issuing Token...' : 'Issue Walk-In Token'}
               </button>
             </form>
           </div>

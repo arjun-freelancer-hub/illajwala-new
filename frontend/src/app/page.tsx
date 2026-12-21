@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import {
   ArrowRight,
   Clock,
@@ -12,10 +13,10 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-dvh flex-col bg-slate-50">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:py-16">
         {/* Hero */}
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-12">
           <div className="max-w-3xl">
@@ -123,6 +124,8 @@ export default function HomePage() {
           </Link>
         </section>
       </main>
+
+      <Footer />
     </div>
   );
 }

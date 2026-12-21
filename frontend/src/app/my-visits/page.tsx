@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import { apiFetch, clearAuth, getAuth, setAuth, StoredAuth } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
-import { Download, FileImage, LogOut, Receipt, Shield, Stethoscope } from 'lucide-react';
+import { Download, FileImage, Loader2, LogOut, Receipt, Shield, Stethoscope } from 'lucide-react';
 
 interface PatientVisit {
   id: string;
@@ -15,7 +16,12 @@ interface PatientVisit {
   clinic: { name: string; slug: string; locality: string; city: string };
   doctor: { specialty: string; qualification: string; user: { name: string } };
   invoice?: { invoiceNumber: string; amount: number; paymentMode: string; pdfUrl?: string } | null;
-  prescription?: { imageUrl?: string; diagnosis?: string; notes?: string } | null;
+  prescription?: {
+    imageUrl?: string;
+    diagnosis?: string;
+    notes?: string;
+    medicines?: { name: string; dosage: string; duration: string }[] | null;
+  } | null;
 }
 
 export default function PatientHealthLockerPage() {
@@ -26,6 +32,8 @@ export default function PatientHealthLockerPage() {
   const [devOtpHint, setDevOtpHint] = useState('');
   const [visits, setVisits] = useState<PatientVisit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -38,19 +46,26 @@ export default function PatientHealthLockerPage() {
 
   async function fetchVisits(token: string) {
     setLoading(true);
+    setError('');
     try {
       const list = await apiFetch<PatientVisit[]>(API_ENDPOINTS.PATIENT.MY_VISITS, { token });
       setVisits(list);
     } catch (err: any) {
-      setError(err?.message || 'Unable to load visits');
+      if (err?.message?.toLowerCase().includes('unauthorized')) {
+        clearAuth('patient');
+        setLocalAuth(null);
+        setError('Your session expired. Please verify your mobile number again.');
+      } else {
+        setError(err?.message || 'Unable to load visits');
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleRequestOtp(e: React.FormEvent) {
-    e.preventDefault();
+  async function requestOtp() {
     setError('');
+    setSendingOtp(true);
     try {
       const res = await apiFetch<{ message: string; devOtp?: string }>(API_ENDPOINTS.AUTH.PATIENT_REQUEST_OTP, {
         method: 'POST',
@@ -63,12 +78,20 @@ export default function PatientHealthLockerPage() {
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to send OTP');
+    } finally {
+      setSendingOtp(false);
     }
+  }
+
+  async function handleRequestOtp(e: React.FormEvent) {
+    e.preventDefault();
+    await requestOtp();
   }
 
   async function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setVerifyingOtp(true);
     try {
       const res = await apiFetch<StoredAuth>(API_ENDPOINTS.AUTH.PATIENT_VERIFY_OTP, {
         method: 'POST',
@@ -82,6 +105,8 @@ export default function PatientHealthLockerPage() {
       fetchVisits(res.accessToken);
     } catch (err: any) {
       setError(err?.message || 'OTP verification failed');
+    } finally {
+      setVerifyingOtp(false);
     }
   }
 
@@ -94,10 +119,10 @@ export default function PatientHealthLockerPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-dvh flex-col bg-slate-50">
       <Navbar />
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
         {!auth ? (
           <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
@@ -115,21 +140,32 @@ export default function PatientHealthLockerPage() {
                   <label className="block text-xs font-semibold text-slate-700">
                     10-Digit Mobile Number
                   </label>
-                  <input
-                    type="tel"
-                    required
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-                  />
+                  <div className="mt-1 flex rounded-xl border border-slate-300 focus-within:border-emerald-500">
+                    <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-500">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      required
+                      pattern="\d{10}"
+                      maxLength={10}
+                      placeholder="9876543210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="w-full rounded-r-xl px-3.5 py-2.5 text-sm outline-none"
+                    />
+                  </div>
                 </div>
                 {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
+                  disabled={sendingOtp}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  Send OTP
+                  {sendingOtp && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {sendingOtp ? 'Sending OTP...' : 'Send OTP'}
                 </button>
               </form>
             ) : (
@@ -139,10 +175,15 @@ export default function PatientHealthLockerPage() {
                     Demo Mode OTP: <span className="font-mono text-sm">{devOtpHint}</span>
                   </div>
                 )}
+                <p className="text-xs text-slate-600">
+                  OTP sent to <strong className="text-slate-900">+91 {phone}</strong>
+                </p>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Enter 6-Digit OTP</label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     required
                     maxLength={6}
                     value={otp}
@@ -153,10 +194,34 @@ export default function PatientHealthLockerPage() {
                 {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
+                  disabled={verifyingOtp}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  Verify & Open My Locker
+                  {verifyingOtp && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {verifyingOtp ? 'Verifying...' : 'Verify & Open My Locker'}
                 </button>
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpRequested(false);
+                      setOtp('');
+                      setDevOtpHint('');
+                      setError('');
+                    }}
+                    className="text-slate-600 hover:text-slate-900 hover:underline"
+                  >
+                    ← Change number
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sendingOtp}
+                    onClick={requestOtp}
+                    className="text-emerald-700 hover:underline disabled:opacity-50"
+                  >
+                    {sendingOtp ? 'Resending...' : 'Resend OTP'}
+                  </button>
+                </div>
               </form>
             )}
           </div>
@@ -168,6 +233,7 @@ export default function PatientHealthLockerPage() {
                 <p className="text-xs text-slate-500">Signed in as +91 {auth.user.phone}</p>
               </div>
               <button
+                type="button"
                 onClick={handleLogout}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -176,21 +242,41 @@ export default function PatientHealthLockerPage() {
               </button>
             </div>
 
+            {error && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => fetchVisits(auth.accessToken)}
+                  className="font-bold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
             <div className="mt-6 space-y-4">
               {loading ? (
-                <div className="rounded-2xl bg-white p-8 text-center text-slate-500">
-                  Loading your visits...
-                </div>
+                [0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
+                    <div className="h-3 w-40 rounded bg-slate-200" />
+                    <div className="mt-2 h-5 w-60 rounded bg-slate-200" />
+                    <div className="mt-2 h-3 w-48 rounded bg-slate-100" />
+                  </div>
+                ))
               ) : visits.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
                   <p className="text-sm text-slate-600">
                     No clinic visits found yet for +91 {auth.user.phone}.
                   </p>
                   <Link
-                    href="/city-care"
-                    className="mt-4 inline-block rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    href="/doctors"
+                    className="mt-4 inline-block rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
                   >
-                    Book a Demo Visit
+                    Find Doctors &amp; Clinics
                   </Link>
                 </div>
               ) : (
@@ -252,6 +338,28 @@ export default function PatientHealthLockerPage() {
                         </span>
                       )}
                     </div>
+                    {v.prescription?.medicines && v.prescription.medicines.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          Medicines
+                        </p>
+                        <ul className="mt-1.5 divide-y divide-slate-200/70 text-xs">
+                          {v.prescription.medicines.map((m, idx) => (
+                            <li key={idx} className="flex items-center justify-between gap-2 py-1">
+                              <span className="font-semibold text-slate-900">{m.name}</span>
+                              <span className="shrink-0 text-slate-600">
+                                {m.dosage} • {m.duration}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {v.prescription?.notes && (
+                      <p className="mt-2 text-xs text-slate-600">
+                        <strong>Notes:</strong> {v.prescription.notes}
+                      </p>
+                    )}
                   </div>
                 ))
               )}
@@ -259,6 +367,8 @@ export default function PatientHealthLockerPage() {
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

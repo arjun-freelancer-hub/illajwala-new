@@ -91,6 +91,15 @@ export default function ClinicLandingPage() {
       .finally(() => setLoading(false));
   }, [slug]);
 
+  useEffect(() => {
+    if (!showQrModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowQrModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showQrModal]);
+
   const branding = clinic ? mergeBranding(clinic.branding) : DEFAULT_CLINIC_BRANDING;
   const primary = branding.primaryColor;
   const accent = branding.accentColor;
@@ -127,7 +136,7 @@ export default function ClinicLandingPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ backgroundColor: bg }}>
+    <div className="flex min-h-dvh flex-col" style={{ backgroundColor: bg }}>
       {/* Optional Announcement Bar */}
       {clinic && branding.announcement && (
         <div
@@ -199,8 +208,12 @@ export default function ClinicLandingPage() {
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-            Loading clinic page...
+          <div className="grid animate-pulse gap-6 md:grid-cols-5">
+            <div className="space-y-4 md:col-span-3">
+              <div className="h-44 rounded-2xl bg-white shadow-xs" />
+              <div className="h-40 rounded-2xl bg-white shadow-xs" />
+            </div>
+            <div className="h-80 rounded-2xl bg-white shadow-xs md:col-span-2" />
           </div>
         ) : !clinic ? (
           <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center">
@@ -373,10 +386,12 @@ export default function ClinicLandingPage() {
                 {clinic.doctors.map((doc) => {
                   const isSelected = doc.id === selectedDoctor?.id;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={doc.id}
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedDoctorId(doc.id)}
-                      className="cursor-pointer rounded-2xl border bg-white p-6 transition"
+                      className="w-full cursor-pointer rounded-2xl border bg-white p-6 text-left transition"
                       style={{
                         borderColor: isSelected ? primary : '#e2e8f0',
                         boxShadow: isSelected ? `0 0 0 1px ${primary}` : undefined,
@@ -384,13 +399,20 @@ export default function ClinicLandingPage() {
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <p
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
-                            style={{ color: primary }}
-                          >
-                            <Stethoscope className="h-3.5 w-3.5" />
-                            {doc.specialty}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
+                              style={{ color: primary }}
+                            >
+                              <Stethoscope className="h-3.5 w-3.5" />
+                              {doc.specialty}
+                            </p>
+                            {!doc.isAvailable && (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                                Currently Unavailable
+                              </span>
+                            )}
+                          </div>
                           <h2 className="mt-1 text-xl font-bold text-slate-900">{doc.name}</h2>
                           <p className="text-sm text-slate-600">{doc.qualification}</p>
                           <p className="mt-1 text-xs text-slate-400">Reg No: {doc.registrationNo}</p>
@@ -431,7 +453,7 @@ export default function ClinicLandingPage() {
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -456,6 +478,7 @@ export default function ClinicLandingPage() {
                         type="text"
                         required
                         minLength={2}
+                        autoComplete="name"
                         value={patientName}
                         onChange={(e) => setPatientName(e.target.value)}
                         placeholder="e.g. Ankit Kumar"
@@ -473,6 +496,8 @@ export default function ClinicLandingPage() {
                         </span>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          autoComplete="tel-national"
                           required
                           pattern="\d{10}"
                           maxLength={10}
@@ -492,6 +517,7 @@ export default function ClinicLandingPage() {
                       </label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         max={120}
                         value={patientAge}
@@ -501,6 +527,13 @@ export default function ClinicLandingPage() {
                       />
                     </div>
 
+                    {selectedDoctor && !selectedDoctor.isAvailable && (
+                      <div className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                        {selectedDoctor.name} is currently unavailable for live tokens. Please check
+                        back during clinic timings.
+                      </div>
+                    )}
+
                     {error && (
                       <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                         {error}
@@ -509,13 +542,15 @@ export default function ClinicLandingPage() {
 
                     <button
                       type="submit"
-                      disabled={submitting || !selectedDoctor}
+                      disabled={submitting || !selectedDoctor || !selectedDoctor.isAvailable}
                       className="w-full rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-50"
                       style={{ backgroundColor: primary }}
                     >
                       {submitting
                         ? 'Generating Token...'
-                        : `Get Token Now (Fee ₹${selectedDoctor?.consultationFee ?? 500})`}
+                        : selectedDoctor && !selectedDoctor.isAvailable
+                          ? 'Doctor Unavailable'
+                          : `Get Token Now (Fee ₹${selectedDoctor?.consultationFee ?? 500})`}
                     </button>
                   </form>
                 </div>
@@ -527,25 +562,44 @@ export default function ClinicLandingPage() {
 
       {/* Footer */}
       <footer className="no-print mt-auto border-t border-slate-200/80 bg-white/80 py-5">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-slate-500">
           <span>
             Powered by{' '}
             <a href={getMainSiteUrl('/')} className="font-bold text-slate-800 hover:underline">
               Illajwala
             </a>
           </span>
-          <Link href="/clinic" className="font-semibold hover:text-slate-900">
-            Counter Login
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <a href={getMainSiteUrl('/privacy')} className="hover:text-slate-900 hover:underline">
+              Privacy Policy
+            </a>
+            <a href={getMainSiteUrl('/terms')} className="hover:text-slate-900 hover:underline">
+              Terms
+            </a>
+            <Link href="/clinic" className="font-semibold hover:text-slate-900">
+              Counter Login
+            </Link>
+          </div>
         </div>
       </footer>
 
       {/* Printable QR Standee Modal */}
       {showQrModal && clinic && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clinic QR Standee"
+          onClick={() => setShowQrModal(false)}
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"
+          >
             <div className="no-print flex justify-end">
               <button
+                type="button"
+                aria-label="Close QR modal"
                 onClick={() => setShowQrModal(false)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
