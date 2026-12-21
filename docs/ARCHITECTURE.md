@@ -75,7 +75,7 @@ Illajwala runs as a **single multi-tenant platform** serving three isolated web 
 ### F. Mobile-First & iPhone Safari Readiness
 - Global `viewportFit: 'cover'`, `min-h-dvh`, `env(safe-area-inset-*)` header/footer padding, and smooth scrolling.
 - `16px` minimum input font size on `≤ 640px` to prevent iOS Safari auto-zoom.
-- Scrollable pill tab bars (`overflow-x-auto`) on `/clinic/settings` and inside `ClinicSettingsEditor` so long settings never stack into a confusing scroll wall.
+- Scrollable underline/pill tab bars (`overflow-x-auto`) on `/clinic/settings` and inside `ClinicSettingsEditor` so long settings never stack into a confusing scroll wall.
 - Floating success/error status toasts, Escape-to-close dialogs, skeleton loaders, password visibility toggles, and mobile `inputMode`/`autoComplete` attributes.
 - All modals use scrollable overlays (`overflow-y-auto`) so buttons stay accessible above the mobile keyboard.
 - Global `cursor: pointer` on enabled interactive elements and `:focus-visible` outlines for accessibility.

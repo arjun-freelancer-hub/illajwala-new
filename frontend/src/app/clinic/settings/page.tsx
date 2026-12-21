@@ -23,12 +23,18 @@ import {
 
 type ClinicSettingsTab = 'staff' | 'profile' | 'domain' | 'branding';
 
-const TABS: { id: ClinicSettingsTab; label: string; shortLabel: string; description: string; icon: typeof Users }[] = [
+const TABS: {
+  id: ClinicSettingsTab;
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon: typeof Users;
+}[] = [
   {
     id: 'staff',
     label: 'Counter Staff',
     shortLabel: 'Staff',
-    description: 'Add, edit, reset passwords, or remove receptionist/counter logins.',
+    description: 'Manage receptionist and counter logins for your queue desk.',
     icon: Users,
   },
   {
@@ -160,37 +166,34 @@ export default function ClinicSettingsPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50">
+      {/* Clean single-row sticky top bar */}
       <header
         className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16">
+          <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/clinic"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:px-3"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Back to Queue</span>
               <span className="sm:hidden">Queue</span>
             </Link>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
-                {clinic ? clinic.name : 'Clinic Settings'}
-              </h1>
-              <p className="hidden truncate text-[11px] text-slate-500 sm:block">
-                Staff logins, clinic details, domain &amp; page design
-              </p>
-            </div>
+            <span className="hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
+            <span className="truncate text-sm font-bold text-slate-900 sm:text-base">
+              {clinic ? clinic.name : 'Clinic Settings'}
+            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {clinic && (
               <a
                 href={getClinicBaseUrl(clinic)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:px-3"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
               >
                 <span className="hidden sm:inline">Live Site</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -203,20 +206,30 @@ export default function ClinicSettingsPage() {
                 router.push('/clinic/login');
               }}
               aria-label="Logout"
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-3"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Mobile-friendly horizontal tab bar inside sticky header */}
-        <div className="border-t border-slate-100 bg-white">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">
+        {/* Page Heading */}
+        <div className="mb-5">
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            Clinic Settings
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">{currentTabMeta.description}</p>
+        </div>
+
+        {/* Clean underline tab bar (scrollable on mobile) */}
+        <div className="mb-6 border-b border-slate-200">
           <div
             role="tablist"
             aria-label="Clinic settings navigation"
-            className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2 sm:gap-2 sm:px-4"
+            className="-mb-px flex gap-1 overflow-x-auto sm:gap-6"
           >
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -228,28 +241,19 @@ export default function ClinicSettingsPage() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => selectTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition sm:px-4 ${
+                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs font-semibold whitespace-nowrap transition sm:px-1 sm:text-sm ${
                     isActive
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'border-emerald-600 text-emerald-700'
+                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   <span className="sm:hidden">{tab.shortLabel}</span>
                   <span className="hidden sm:inline">{tab.label}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-5 sm:px-4 sm:py-8">
-        <div className="mb-4 sm:mb-5">
-          <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
-            {currentTabMeta.label}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{currentTabMeta.description}</p>
         </div>
 
         {loading ? (
