@@ -13,18 +13,36 @@ import {
   Copy,
   ExternalLink,
   Globe,
+  Loader2,
+  MapPin,
   Palette,
   Save,
   ShieldCheck,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 
 export interface ClinicDomainAndBrandingData {
   id: string;
   name: string;
   slug: string;
+  locality?: string;
+  city?: string;
+  address?: string;
+  phone?: string | null;
+  timings?: string;
   customDomain?: string | null;
   customDomainVerified?: boolean;
   branding?: Partial<ClinicBranding> | null;
+}
+
+export interface ClinicProfilePayload {
+  name?: string;
+  address?: string;
+  locality?: string;
+  city?: string;
+  phone?: string;
+  timings?: string;
 }
 
 interface Props {
@@ -36,6 +54,8 @@ interface Props {
     customDomainVerified?: boolean;
   }) => Promise<void>;
   onSaveBranding: (payload: ClinicBranding) => Promise<void>;
+  onSaveProfile?: (payload: ClinicProfilePayload) => Promise<void>;
+  onUploadAsset?: (kind: 'logo' | 'banner' | 'bill-bg', file: File) => Promise<string>;
 }
 
 export default function ClinicSettingsEditor({
@@ -43,6 +63,8 @@ export default function ClinicSettingsEditor({
   isAdmin = false,
   onSaveDomain,
   onSaveBranding,
+  onSaveProfile,
+  onUploadAsset,
 }: Props) {
   const [slug, setSlug] = useState(clinic.slug);
   const [customDomain, setCustomDomain] = useState(clinic.customDomain || '');
@@ -50,6 +72,15 @@ export default function ClinicSettingsEditor({
     Boolean(clinic.customDomainVerified),
   );
   const [branding, setBranding] = useState<ClinicBranding>(mergeBranding(clinic.branding));
+
+  const [profileName, setProfileName] = useState(clinic.name || '');
+  const [profileAddress, setProfileAddress] = useState(clinic.address || '');
+  const [profileLocality, setProfileLocality] = useState(clinic.locality || '');
+  const [profileCity, setProfileCity] = useState(clinic.city || 'Patna');
+  const [profilePhone, setProfilePhone] = useState(clinic.phone || '');
+  const [profileTimings, setProfileTimings] = useState(clinic.timings || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingKind, setUploadingKind] = useState<'logo' | 'banner' | 'bill-bg' | null>(null);
 
   const [savingDomain, setSavingDomain] = useState(false);
   const [savingBranding, setSavingBranding] = useState(false);
@@ -96,11 +127,52 @@ export default function ClinicSettingsEditor({
     setSavingBranding(true);
     try {
       await onSaveBranding(branding);
-      setMessage('Landing page design & colors saved!');
+      setMessage('Landing page & bill design saved!');
     } catch (err: any) {
       setError(err?.message || 'Failed to save landing page settings');
     } finally {
       setSavingBranding(false);
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!onSaveProfile) return;
+    setError('');
+    setMessage('');
+    setSavingProfile(true);
+    try {
+      await onSaveProfile({
+        name: profileName.trim(),
+        address: profileAddress.trim(),
+        locality: profileLocality.trim(),
+        city: profileCity.trim(),
+        phone: profilePhone.trim(),
+        timings: profileTimings.trim(),
+      });
+      setMessage('Clinic address & contact details saved!');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save clinic profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleAssetUpload(kind: 'logo' | 'banner' | 'bill-bg', file?: File | null) {
+    if (!file || !onUploadAsset) return;
+    setError('');
+    setMessage('');
+    setUploadingKind(kind);
+    try {
+      const url = await onUploadAsset(kind, file);
+      if (kind === 'logo') setBranding((b) => ({ ...b, logoUrl: url }));
+      if (kind === 'banner') setBranding((b) => ({ ...b, bannerUrl: url }));
+      if (kind === 'bill-bg') setBranding((b) => ({ ...b, billBackgroundUrl: url }));
+      setMessage('Image uploaded to Cloudflare R2! Click "Save Landing Page & Bill Design" to apply.');
+    } catch (err: any) {
+      setError(err?.message || 'Image upload failed');
+    } finally {
+      setUploadingKind(null);
     }
   }
 
@@ -263,6 +335,104 @@ export default function ClinicSettingsEditor({
           {savingDomain ? 'Saving Domain...' : 'Save Domain Settings'}
         </button>
       </form>
+
+      {/* Clinic Address & Contact (shown on Bills & Public Page) */}
+      {onSaveProfile && (
+        <form
+          onSubmit={handleSaveProfile}
+          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
+          <div className="flex items-center gap-2">
+            <MapPin className="h-5 w-5 text-emerald-600" />
+            <h2 className="text-lg font-extrabold text-slate-900">
+              Clinic Address &amp; Contact (Shown on Bills)
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            This address, phone number, and timings appear on every printed &amp; PDF billing
+            receipt.
+          </p>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Clinic Name</label>
+              <input
+                type="text"
+                required
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Phone Number</label>
+              <input
+                type="tel"
+                value={profilePhone}
+                onChange={(e) => setProfilePhone(e.target.value)}
+                placeholder="e.g. 9876543210"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700">Full Address</label>
+              <input
+                type="text"
+                required
+                value={profileAddress}
+                onChange={(e) => setProfileAddress(e.target.value)}
+                placeholder="e.g. 2nd Floor, Alankar Place, Boring Road Crossing"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Locality</label>
+              <input
+                type="text"
+                required
+                value={profileLocality}
+                onChange={(e) => setProfileLocality(e.target.value)}
+                placeholder="e.g. Boring Road"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">City</label>
+              <input
+                type="text"
+                required
+                value={profileCity}
+                onChange={(e) => setProfileCity(e.target.value)}
+                placeholder="e.g. Patna"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700">Timings</label>
+              <input
+                type="text"
+                value={profileTimings}
+                onChange={(e) => setProfileTimings(e.target.value)}
+                placeholder="e.g. 10:00 AM - 2:00 PM, 5:00 PM - 8:00 PM"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {savingProfile ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {savingProfile ? 'Saving Address...' : 'Save Address & Contact'}
+          </button>
+        </form>
+      )}
 
       {/* Landing Page Customization */}
       <form
@@ -432,25 +602,180 @@ export default function ClinicSettingsEditor({
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Logo Image URL</label>
+          {/* Logo Upload */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">Clinic Logo</label>
+              {branding.logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setBranding({ ...branding, logoUrl: '' })}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex items-center gap-3">
+              {branding.logoUrl ? (
+                <img
+                  src={branding.logoUrl}
+                  alt="Clinic logo"
+                  className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[10px] font-bold text-slate-400">
+                  LOGO
+                </div>
+              )}
+              {onUploadAsset && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  {uploadingKind === 'logo' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {uploadingKind === 'logo' ? 'Uploading...' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handleAssetUpload('logo', e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
             <input
               type="url"
               value={branding.logoUrl}
               onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })}
-              placeholder="https://assets.illajwala.com/logo.png"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Or paste https://assets.illajwala.com/logo.png"
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Banner Image URL</label>
+
+          {/* Banner Upload */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                Landing Page Banner (Optional)
+              </label>
+              {branding.bannerUrl && (
+                <button
+                  type="button"
+                  onClick={() => setBranding({ ...branding, bannerUrl: '' })}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex items-center gap-3">
+              {branding.bannerUrl && (
+                <img
+                  src={branding.bannerUrl}
+                  alt="Clinic banner"
+                  className="h-12 w-20 rounded-xl border border-slate-200 bg-white object-cover"
+                />
+              )}
+              {onUploadAsset && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  {uploadingKind === 'banner' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {uploadingKind === 'banner' ? 'Uploading...' : 'Upload Banner'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handleAssetUpload('banner', e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
             <input
               type="url"
               value={branding.bannerUrl}
               onChange={(e) => setBranding({ ...branding, bannerUrl: e.target.value })}
-              placeholder="https://assets.illajwala.com/banner.jpg"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Or paste https://assets.illajwala.com/banner.jpg"
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
             />
+          </div>
+
+          {/* Bill Background / Letterhead Upload */}
+          <div className="sm:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-800">
+                  Bill Background / Letterhead Image (A5 Receipt)
+                </label>
+                <p className="text-[11px] text-slate-600">
+                  Upload your clinic&rsquo;s printed letterhead or background image — all bill
+                  fields will be overlaid cleanly on top of it.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {branding.billBackgroundUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBranding({ ...branding, billBackgroundUrl: '' })}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Remove
+                  </button>
+                )}
+                {onUploadAsset && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                    {uploadingKind === 'bill-bg' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    {uploadingKind === 'bill-bg' ? 'Uploading...' : 'Upload Bill Background'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleAssetUpload('bill-bg', e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+            <input
+              type="url"
+              value={branding.billBackgroundUrl}
+              onChange={(e) => setBranding({ ...branding, billBackgroundUrl: e.target.value })}
+              placeholder="Or paste https://assets.illajwala.com/letterhead.png"
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            />
+            {branding.billBackgroundUrl && (
+              <div
+                className="relative mt-3 overflow-hidden rounded-xl border border-slate-300 p-4"
+                style={{
+                  backgroundImage: `url(${branding.billBackgroundUrl})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }}
+              >
+                <div className="rounded-lg bg-white/85 p-3 text-center text-[11px] text-slate-700 backdrop-blur-[1px]">
+                  <p className="font-extrabold text-slate-900">
+                    {profileName || clinic.name} — Bill Background Preview
+                  </p>
+                  <p className="text-slate-600">
+                    {profileAddress || clinic.address || 'Clinic address will appear here'}
+                  </p>
+                  <p className="mt-1 font-semibold text-emerald-700">
+                    Receipt fields overlay clearly on top of your background
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

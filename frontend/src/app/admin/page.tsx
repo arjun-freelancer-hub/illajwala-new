@@ -439,7 +439,7 @@ export default function SuperAdminConsolePage() {
             <p className="mt-4 text-sm text-slate-500">Loading clinics...</p>
           ) : (
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="py-2 pr-4">Clinic & Slug</th>
@@ -556,7 +556,7 @@ export default function SuperAdminConsolePage() {
           </h2>
 
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[540px] text-left text-xs">
               <thead className="border-b border-slate-200 uppercase text-slate-500">
                 <tr>
                   <th className="py-2 pr-4">Clinic</th>

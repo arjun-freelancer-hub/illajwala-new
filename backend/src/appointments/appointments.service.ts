@@ -281,8 +281,11 @@ export class AppointmentsService {
         name: doctor.clinic.name,
         slug: doctor.clinic.slug,
         locality: doctor.clinic.locality,
+        city: doctor.clinic.city,
         address: doctor.clinic.address,
         phone: doctor.clinic.phone,
+        timings: doctor.clinic.timings,
+        branding: doctor.clinic.branding,
       },
       doctor: {
         id: doctor.id,

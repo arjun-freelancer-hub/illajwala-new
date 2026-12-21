@@ -9,6 +9,7 @@ export interface ClinicBranding {
   announcement: string;
   logoUrl: string;
   bannerUrl: string;
+  billBackgroundUrl: string;
   showTimings: boolean;
   showAddress: boolean;
   showQrStandee: boolean;
@@ -25,6 +26,7 @@ export const DEFAULT_CLINIC_BRANDING: ClinicBranding = {
   announcement: '',
   logoUrl: '',
   bannerUrl: '',
+  billBackgroundUrl: '',
   showTimings: true,
   showAddress: true,
   showQrStandee: true,

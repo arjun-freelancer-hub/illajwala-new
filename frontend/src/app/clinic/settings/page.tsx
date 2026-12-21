@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ClinicSettingsEditor, {
   ClinicDomainAndBrandingData,
+  ClinicProfilePayload,
 } from '@/components/ClinicSettingsEditor';
 import { apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
@@ -68,9 +69,34 @@ export default function ClinicSettingsPage() {
     setClinic(updated);
   }
 
+  async function handleSaveProfile(payload: ClinicProfilePayload) {
+    if (!auth) return;
+    const updated = await apiFetch<ClinicDomainAndBrandingData>(API_ENDPOINTS.CLINICS.ME_PROFILE, {
+      method: 'PATCH',
+      token: auth.accessToken,
+      body: JSON.stringify(payload),
+    });
+    setClinic(updated);
+  }
+
+  async function handleUploadAsset(kind: 'logo' | 'banner' | 'bill-bg', file: File) {
+    if (!auth) throw new Error('Not authenticated');
+    const form = new FormData();
+    form.append('file', file);
+    const res = await apiFetch<{ url: string }>(API_ENDPOINTS.CLINICS.ME_UPLOAD_ASSET(kind), {
+      method: 'POST',
+      token: auth.accessToken,
+      body: form,
+    });
+    return res.url;
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header
+        className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <Link
@@ -115,6 +141,8 @@ export default function ClinicSettingsPage() {
             isAdmin={false}
             onSaveDomain={handleSaveDomain}
             onSaveBranding={handleSaveBranding}
+            onSaveProfile={handleSaveProfile}
+            onUploadAsset={handleUploadAsset}
           />
         )}
       </main>

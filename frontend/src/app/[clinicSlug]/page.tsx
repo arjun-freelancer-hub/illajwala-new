@@ -142,7 +142,10 @@ export default function ClinicLandingPage() {
       )}
 
       {/* Branded Clinic Header */}
-      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+      <header
+        className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             {branding.logoUrl ? (
@@ -543,7 +546,7 @@ export default function ClinicLandingPage() {
 
       {/* Printable QR Standee Modal */}
       {showQrModal && clinic && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl">
             <div className="no-print flex justify-end">
               <button

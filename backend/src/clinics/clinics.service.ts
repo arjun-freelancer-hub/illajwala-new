@@ -9,15 +9,20 @@ import {
   DEFAULT_CLINIC_BRANDING,
   UpdateClinicBrandingDto,
   UpdateClinicDomainDto,
+  UpdateClinicProfileDto,
   mergeClinicBranding,
   normalizeCustomDomain,
 } from '../common/clinic-config';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 
 @Injectable()
 export class ClinicsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+  ) {}
 
   async resolveClinicByDomain(rawHost: string) {
     const cleanHost = (rawHost || '')
@@ -163,6 +168,75 @@ export class ClinicsService {
       ...updated,
       branding: nextBranding,
     };
+  }
+
+  async updateStaffClinicProfile(user: AuthUser, dto: UpdateClinicProfileDto) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+
+    const updated = await this.prisma.clinic.update({
+      where: { id: user.clinicId },
+      data: {
+        ...(dto.name !== undefined && dto.name.trim() ? { name: dto.name.trim() } : {}),
+        ...(dto.address !== undefined && dto.address.trim() ? { address: dto.address.trim() } : {}),
+        ...(dto.locality !== undefined && dto.locality.trim()
+          ? { locality: dto.locality.trim() }
+          : {}),
+        ...(dto.city !== undefined && dto.city.trim() ? { city: dto.city.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
+        ...(dto.timings !== undefined && dto.timings.trim()
+          ? { timings: dto.timings.trim() }
+          : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        customDomain: true,
+        customDomainVerified: true,
+        branding: true,
+        locality: true,
+        city: true,
+        address: true,
+        phone: true,
+        timings: true,
+        isVerified: true,
+      },
+    });
+
+    return {
+      ...updated,
+      branding: mergeClinicBranding(updated.branding, {}),
+    };
+  }
+
+  async uploadStaffClinicAsset(
+    user: AuthUser,
+    file: Express.Multer.File,
+    kind = 'logo',
+  ) {
+    if (!user.clinicId) {
+      throw new ForbiddenException('Staff user must belong to a clinic');
+    }
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+    if (file.mimetype && !allowedMimeTypes.has(file.mimetype.toLowerCase())) {
+      throw new BadRequestException('Only JPG, PNG, or WebP images are allowed');
+    }
+
+    const safeKind = ['logo', 'banner', 'bill-bg'].includes(kind) ? kind : 'asset';
+    const rawExt = (file.originalname.split('.').pop() || 'png')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    const ext = ['jpg', 'jpeg', 'png', 'webp'].includes(rawExt) ? rawExt : 'png';
+    const key = `clinics/${user.clinicId}/${safeKind}_${Date.now()}.${ext}`;
+
+    const url = await this.storage.uploadBuffer(key, file.buffer, file.mimetype || 'image/png');
+    return { url, kind: safeKind };
   }
 
   async getPublicClinicBySlug(slug: string) {

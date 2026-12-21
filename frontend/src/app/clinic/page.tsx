@@ -7,7 +7,7 @@ import { io } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
 import { API_BASE_URL, apiFetch, clearAuth, getAuth, StoredAuth } from '@/lib/api';
 import { API_ENDPOINTS } from '@/lib/endpoints';
-import { getClinicBaseUrl } from '@/lib/domain';
+import { ClinicBranding, getClinicBaseUrl, mergeBranding } from '@/lib/domain';
 import {
   AlertTriangle,
   ArrowDown,
@@ -56,8 +56,11 @@ interface QueueBoardResponse {
     name: string;
     slug: string;
     locality: string;
+    city?: string;
     address?: string;
     phone?: string | null;
+    timings?: string;
+    branding?: Partial<ClinicBranding> | null;
   };
   doctor: {
     id: string;
@@ -916,7 +919,7 @@ export default function ClinicWorkspacePage() {
 
       {/* Mark Paid / Registration Fee Modal */}
       {payAppt && board && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between">
               <div>
@@ -1004,7 +1007,7 @@ export default function ClinicWorkspacePage() {
 
       {/* No-Show Confirmation Modal */}
       {noShowAppt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
@@ -1061,7 +1064,7 @@ export default function ClinicWorkspacePage() {
 
       {/* Quick Walk-In Modal */}
       {showWalkIn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">Quick Walk-In Token</h3>
@@ -1110,7 +1113,7 @@ export default function ClinicWorkspacePage() {
 
       {/* 1-Click Billing Modal with Receipt Preview */}
       {billingAppt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">
@@ -1229,54 +1232,128 @@ export default function ClinicWorkspacePage() {
                   Preview ₹{totalBillAmount} Receipt
                 </button>
               </div>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {/* Formatted Receipt Preview */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                  <div className="border-b border-slate-200 pb-3 text-center">
-                    <p className="font-extrabold text-slate-900">{board?.clinic.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {board?.clinic.address || board?.clinic.locality}
-                    </p>
-                    <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
-                      Receipt Preview • {paymentMode}
-                    </span>
-                  </div>
+            ) : (() => {
+              const billBranding = mergeBranding(board?.clinic.branding);
+              const billPrimary = billBranding.primaryColor || '#059669';
+              const fullClinicAddress = [
+                board?.clinic.address,
+                board?.clinic.locality,
+                board?.clinic.city,
+              ]
+                .filter(Boolean)
+                .join(', ');
 
-                  <div className="mt-3 space-y-1 text-xs text-slate-600">
-                    <div className="flex justify-between">
-                      <span>Patient:</span>
-                      <span className="font-bold text-slate-900">{billingAppt.patientName}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Token / Date:</span>
-                      <span className="font-semibold text-slate-800">
-                        #{billingAppt.tokenNumber} • {board?.date}
+              return (
+              <div className="mt-4 space-y-4">
+                {/* Proper A5 Invoice / Letterhead Preview */}
+                <div
+                  className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm"
+                  style={
+                    billBranding.billBackgroundUrl
+                      ? {
+                          backgroundImage: `url(${billBranding.billBackgroundUrl})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }
+                      : undefined
+                  }
+                >
+                  <div
+                    className={`p-5 text-sm ${
+                      billBranding.billBackgroundUrl ? 'bg-white/85 backdrop-blur-[1px]' : 'bg-white'
+                    }`}
+                  >
+                    {/* Header: Logo + Clinic Name & Full Address */}
+                    <div className="flex flex-col items-center border-b border-slate-200 pb-3 text-center">
+                      {billBranding.logoUrl && (
+                        <img
+                          src={billBranding.logoUrl}
+                          alt={board?.clinic.name || 'Clinic Logo'}
+                          className="mb-2 h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                        />
+                      )}
+                      <p className="text-base font-extrabold text-slate-900">
+                        {board?.clinic.name}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">{fullClinicAddress}</p>
+                      {board?.clinic.phone && (
+                        <p className="text-[11px] text-slate-500">
+                          Phone: +91 {board.clinic.phone}
+                        </p>
+                      )}
+                      <span
+                        className="mt-2 inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                        style={{ backgroundColor: billPrimary }}
+                      >
+                        Payment Receipt • {paymentMode}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Doctor:</span>
-                      <span className="font-semibold text-slate-800">{board?.doctor.name}</span>
-                    </div>
-                  </div>
 
-                  <div className="mt-3 border-t border-dashed border-slate-300 pt-3">
-                    {validBillItems.map((item, idx) => (
-                      <div key={idx} className="flex justify-between py-1 text-xs text-slate-700">
-                        <span>{item.name}</span>
-                        <span className="font-semibold">₹{item.amount}</span>
+                    {/* Invoice Metadata Grid */}
+                    <div className="mt-3 grid grid-cols-2 gap-3 text-[11px]">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                          Patient Details
+                        </p>
+                        <p className="mt-0.5 text-xs font-bold text-slate-900">
+                          {billingAppt.patientName}
+                        </p>
+                        <p className="text-slate-600">+91 {billingAppt.patientPhone}</p>
+                        <p className="mt-0.5 font-medium text-slate-700">{board?.doctor.name}</p>
                       </div>
-                    ))}
-                    <div className="mt-2 flex justify-between border-t border-slate-300 pt-2 text-sm font-extrabold text-slate-900">
-                      <span>Total Payable</span>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                          Receipt Details
+                        </p>
+                        <p className="mt-0.5 font-semibold text-slate-800">
+                          Token #{billingAppt.tokenNumber}
+                        </p>
+                        <p className="text-slate-600">{board?.date}</p>
+                        <p className="mt-0.5 font-bold" style={{ color: billPrimary }}>
+                          Paid via {paymentMode}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Line Item Table */}
+                    <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                          <tr>
+                            <th className="px-3 py-2">#</th>
+                            <th className="px-3 py-2">Description</th>
+                            <th className="px-3 py-2 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 bg-white/90">
+                          {validBillItems.map((item, idx) => (
+                            <tr key={idx}>
+                              <td className="px-3 py-2 text-slate-400">{idx + 1}</td>
+                              <td className="px-3 py-2 font-medium text-slate-800">{item.name}</td>
+                              <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                                ₹{item.amount}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Total Bar */}
+                    <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white">
+                      <span>TOTAL PAID</span>
                       <span>₹{totalBillAmount}</span>
                     </div>
+
+                    <p className="mt-3 text-center text-[10px] text-slate-500">
+                      Computer-generated receipt • Powered by Illajwala
+                    </p>
                   </div>
                 </div>
 
                 <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                  Confirming will generate the PDF receipt and send it on WhatsApp to{' '}
-                  <strong>+91 {billingAppt.patientPhone}</strong>.
+                  Confirming generates the PDF receipt (with logo, address &amp; background) and
+                  sends it on WhatsApp to <strong>+91 {billingAppt.patientPhone}</strong>.
                 </p>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -1295,18 +1372,19 @@ export default function ClinicWorkspacePage() {
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" />
-                    {busy ? 'Sending...' : 'Confirm & Send'}
+                    {busy ? 'Generating PDF...' : 'Confirm & Send'}
                   </button>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}
 
       {/* Hybrid Rx Modal with Preview Before Sending */}
       {rxAppt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 pb-8 sm:items-center sm:p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">

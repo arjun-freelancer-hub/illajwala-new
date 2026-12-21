@@ -40,6 +40,7 @@ export interface ClinicBranding {
   announcement: string;
   logoUrl: string;
   bannerUrl: string;
+  billBackgroundUrl: string;
   showTimings: boolean;
   showAddress: boolean;
   showQrStandee: boolean;
@@ -56,6 +57,7 @@ export const DEFAULT_CLINIC_BRANDING: ClinicBranding = {
   announcement: '',
   logoUrl: '',
   bannerUrl: '',
+  billBackgroundUrl: '',
   showTimings: true,
   showAddress: true,
   showQrStandee: true,
@@ -156,6 +158,10 @@ export function mergeClinicBranding(
         : base.announcement,
     logoUrl: patch.logoUrl !== undefined ? sanitizeUrl(patch.logoUrl) : base.logoUrl,
     bannerUrl: patch.bannerUrl !== undefined ? sanitizeUrl(patch.bannerUrl) : base.bannerUrl,
+    billBackgroundUrl:
+      patch.billBackgroundUrl !== undefined
+        ? sanitizeUrl(patch.billBackgroundUrl)
+        : base.billBackgroundUrl,
     showTimings: patch.showTimings !== undefined ? Boolean(patch.showTimings) : base.showTimings,
     showAddress: patch.showAddress !== undefined ? Boolean(patch.showAddress) : base.showAddress,
     showQrStandee:
@@ -232,6 +238,11 @@ export class UpdateClinicBrandingDto {
   bannerUrl?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  billBackgroundUrl?: string;
+
+  @IsOptional()
   @IsBoolean()
   showTimings?: boolean;
 
@@ -242,4 +253,36 @@ export class UpdateClinicBrandingDto {
   @IsOptional()
   @IsBoolean()
   showQrStandee?: boolean;
+}
+
+export class UpdateClinicProfileDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  locality?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  timings?: string;
 }

@@ -15,6 +15,9 @@ export const API_ENDPOINTS = {
     ME_SETTINGS: '/clinics/me/settings',
     ME_DOMAIN: '/clinics/me/domain',
     ME_BRANDING: '/clinics/me/branding',
+    ME_PROFILE: '/clinics/me/profile',
+    ME_UPLOAD_ASSET: (kind: 'logo' | 'banner' | 'bill-bg') =>
+      `/clinics/me/upload-asset?kind=${encodeURIComponent(kind)}`,
   },
 
   DOCTORS: {

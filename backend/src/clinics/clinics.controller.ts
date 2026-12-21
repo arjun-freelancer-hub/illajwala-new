@@ -1,8 +1,21 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '../generated/prisma/client';
 import {
   UpdateClinicBrandingDto,
   UpdateClinicDomainDto,
+  UpdateClinicProfileDto,
 } from '../common/clinic-config';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -38,6 +51,29 @@ export class ClinicsController {
   @Roles(Role.DOCTOR, Role.RECEPTIONIST)
   updateMyBranding(@CurrentUser() user: AuthUser, @Body() dto: UpdateClinicBrandingDto) {
     return this.clinicsService.updateStaffClinicBranding(user, dto);
+  }
+
+  @Patch('clinics/me/profile')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  updateMyProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateClinicProfileDto) {
+    return this.clinicsService.updateStaffClinicProfile(user, dto);
+  }
+
+  @Post('clinics/me/upload-asset')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.DOCTOR, Role.RECEPTIONIST)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  uploadClinicAsset(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file: Express.Multer.File,
+    @Query('kind') kind?: string,
+  ) {
+    return this.clinicsService.uploadStaffClinicAsset(user, file, kind);
   }
 
   @Get('clinics/:slug')

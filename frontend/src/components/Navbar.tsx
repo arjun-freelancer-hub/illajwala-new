@@ -30,8 +30,11 @@ export default function Navbar() {
   const logoBg = isAdmin ? 'bg-slate-900' : 'bg-emerald-600';
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+    <header
+      className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
         <Link href={isClinicCounter ? '/clinic' : '/'} className="flex items-center gap-2.5">
           <div
             className={`flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm ${logoBg}`}
